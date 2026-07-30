@@ -628,7 +628,7 @@ tbody tr:last-child td{border-bottom:none}
 
   <div class="panel" style="margin-top:16px">
     <h3>Données</h3>
-    <div class="note">Les données sont sauvegardées automatiquement dans ce navigateur (localStorage). Pense à exporter régulièrement. Sur iPhone (Readle), utilise « Copier JSON » puis colle le texte dans Notes ou un mail — c'est la sauvegarde la plus fiable.</div>
+    <div class="note">Les données sont sauvegardées automatiquement dans ce navigateur (localStorage). Pense à exporter régulièrement.<br><b>Sur iPhone</b> : quand l'app est lancée depuis l'icône de l'écran d'accueil, iOS bloque les téléchargements. Utilise <b>« ⧉ Copier JSON »</b> puis colle dans Notes — c'est la méthode la plus fiable. Si tu passes par la feuille de partage, le fichier atterrit dans <b>Fichiers → Sur mon iPhone</b>.</div>
     <div class="toolbar" style="margin-top:12px;margin-bottom:0">
       <button class="btn ghost sm" id="btn-backup">⇩ Sauvegarde JSON</button>
       <button class="btn ghost sm" id="btn-restore">⇧ Restaurer (fichier)</button>
@@ -1949,20 +1949,24 @@ addEventListener('keydown',e=>{
 $('snd').onclick = ()=>{ st.sound=!st.sound; save(); $('snd').textContent = st.sound?'🔊':'🔇'; if(st.sound) sndTick(); };
 
 /* ================= CSV / BACKUP ================= */
-$('btn-csv').onclick = ()=>{
+$('btn-csv').onclick = async ()=>{
   const head = ['Date','Libellé','Catégorie','Groupe','Montant','Notes'];
   const rows = [...st.tx].sort((a,b)=> a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id))).map(t=>{
     const c=catById(t.cat), g=groupByK(c?c.group:'pro');
     return [t.date, t.label, c?c.name:'?', g.lab, String(t.amount).replace('.',','), t.notes||''];
   });
   const csv = [head,...rows].map(r=>r.map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';')).join('\r\n');
-  dl(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),'suivi_financier_'+todayISO()+'.csv');
-  toast('Export CSV généré.');
+  const r = await dl(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),'suivi_financier_'+todayISO()+'.csv', csv);
+  if(r==='share') toast('CSV partagé — choisis « Enregistrer dans Fichiers ».');
+  else if(r==='download') toast('Export CSV téléchargé.');
 };
-$('btn-backup').onclick = ()=>{
-  dl(new Blob([JSON.stringify(st,null,2)],{type:'application/json'}),'finance_backup_'+todayISO()+'.json');
-  st.meta.lastBackup = todayISO(); save();
-  toast('Sauvegarde JSON générée.');
+$('btn-backup').onclick = async ()=>{
+  const json = JSON.stringify(st,null,2);
+  const r = await dl(new Blob([json],{type:'application/json'}),'finance_backup_'+todayISO()+'.json', json);
+  if(r==='share' || r==='download'){
+    st.meta.lastBackup = todayISO(); save();
+    toast(r==='share' ? 'Sauvegarde partagée — choisis « Enregistrer dans Fichiers ».' : 'Sauvegarde JSON téléchargée.');
+  }
 };
 $('btn-restore').onclick = ()=>$('file-restore').click();
 $('btn-copyjson').onclick = openJsonBackup;
@@ -1985,32 +1989,60 @@ $('btn-wipe').onclick = async ()=>{
   st = load(); save(); renderAll(); toast('Système réinitialisé.');
 };
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
-async function dl(blob,name){
+/* app lancée depuis l'écran d'accueil : iOS y bloque les téléchargements <a download> */
+const STANDALONE = (navigator.standalone===true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+async function dl(blob,name,textFallback){
   // iPhone/iPad & webviews : feuille de partage → « Enregistrer dans Fichiers »
   // (sur desktop on télécharge directement, sans passer par le partage)
-  try{
-    if(IS_IOS && navigator.canShare){
-      const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
-      if(navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:name}); return; }
+  if(IS_IOS && navigator.canShare){
+    try{
+      let file = new File([blob],name,{type:blob.type||'application/octet-stream'});
+      /* iOS refuse certains types (dont application/json) : on retente en texte brut */
+      if(!navigator.canShare({files:[file]})) file = new File([blob],name,{type:'text/plain'});
+      if(navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:name}); return 'share'; }
+    }catch(e){ if(e&&e.name==='AbortError') return 'abort'; }
+  }
+  /* écran d'accueil : le téléchargement classique ne mène nulle part → copier-coller */
+  if(IS_IOS && STANDALONE){
+    if(textFallback!=null){
+      showTextExport('Sauvegarde — à copier',
+        'iOS bloque les téléchargements quand l\'app est lancée depuis l\'écran d\'accueil. Copie ce texte et colle-le dans Notes ou un mail : c\'est une sauvegarde complète et restaurable.',
+        textFallback);
+      return 'text';
     }
-  }catch(e){ if(e&&e.name==='AbortError') return; }
+    toast('iOS bloque le téléchargement depuis l\'écran d\'accueil — utilise « Copier JSON ».'); sndBad();
+    return 'blocked';
+  }
   // Desktop / Android : téléchargement classique
   try{
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a'); a.href=url; a.download=name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
-  }catch(e){ toast('Export direct impossible ici — utilise « Copier JSON ».'); sndBad(); }
+    return 'download';
+  }catch(e){
+    if(textFallback!=null){
+      showTextExport('Sauvegarde — à copier','Export direct impossible sur cet appareil. Copie ce texte pour conserver ta sauvegarde.', textFallback);
+      return 'text';
+    }
+    toast('Export direct impossible ici — utilise « Copier JSON ».'); sndBad();
+    return 'error';
+  }
 }
 /* --- Sauvegarde / restauration par copier-coller (fiable sur iPhone) --- */
-function openJsonBackup(){
-  $('jm-title').textContent='Sauvegarde JSON — copier';
-  $('jm-info').textContent='Copie tout ce texte et colle-le dans Notes, un mail ou Fichiers pour le conserver. Sur iPhone : touche « Copier », ou appui long dans le cadre → Tout sélectionner → Copier.';
-  $('jm-text').value=JSON.stringify(st,null,2);
-  $('jm-text').readOnly=true;
+function showTextExport(title, info, text){
+  $('jm-title').textContent = title;
+  $('jm-info').textContent = info;
+  $('jm-text').value = text;
+  $('jm-text').readOnly = true;
   $('jm-copy').style.display='inline-block';
   $('jm-restore').style.display='none';
   $('jm-bg').classList.add('show'); sndOpen();
+}
+function openJsonBackup(){
+  showTextExport('Sauvegarde JSON — copier',
+    'Copie tout ce texte et colle-le dans Notes, un mail ou Fichiers pour le conserver. Sur iPhone : touche « Copier », ou appui long dans le cadre → Tout sélectionner → Copier.',
+    JSON.stringify(st,null,2));
 }
 function openJsonRestore(){
   $('jm-title').textContent='Restaurer depuis un texte';
