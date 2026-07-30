@@ -495,7 +495,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="toolbar">
       <h3 style="margin:0">Journal des opérations</h3>
       <span class="sp"></span>
-      <input id="f-search" type="search" placeholder="Rechercher…" style="min-width:140px">
+      <input id="f-search" type="search" placeholder="Rechercher (libellé ou montant)…" style="min-width:180px">
       <select id="f-month"></select>
       <select id="f-group"></select>
       <select id="f-cat"></select>
@@ -1202,10 +1202,21 @@ function renderJournal(){
   if(fm) list = list.filter(t=>mkey(t.date)===fm);
   if(fg) list = list.filter(t=>groupOfTx(t)===fg);
   if(fc) list = list.filter(t=>t.cat===fc);
-  if(q) list = list.filter(t=>{
-    const c = catById(t.cat);
-    return (t.label||'').toLowerCase().includes(q) || (t.notes||'').toLowerCase().includes(q) || (c && c.name.toLowerCase().includes(q));
-  });
+  if(q){
+    /* recherche par montant : « 57,25 », « 57.25 » ou « 57 » (virgule ou point acceptés) */
+    const qn = q.replace(',','.');
+    const numQ = /^\d+(\.\d+)?$/.test(qn) ? qn : null;
+    list = list.filter(t=>{
+      const c = catById(t.cat);
+      if((t.label||'').toLowerCase().includes(q) || (t.notes||'').toLowerCase().includes(q) || (c && c.name.toLowerCase().includes(q))) return true;
+      if(numQ){
+        const a = +t.amount||0;
+        if(String(a).includes(numQ) || a.toFixed(2).includes(numQ)) return true;
+        if(t.split && (a*2).toFixed(2).includes(numQ)) return true; /* montant partagé : on cherche aussi le total */
+      }
+      return false;
+    });
+  }
   // résumé du filtre courant
   const jsum = $('t-summary');
   if((fm||fg||fc||q) && list.length){
