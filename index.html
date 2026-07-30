@@ -181,6 +181,46 @@ tbody tr:last-child td{border-bottom:none}
 .stat.clickable::before{content:'▸';position:absolute;top:8px;right:10px;font-size:11px;color:var(--bad);opacity:.85}
 .stat.clickable:hover{border-color:var(--bad);background:rgba(255,93,126,.10)}
 
+/* dépenses gagnantes / perdantes */
+.wseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex-shrink:0}
+.wseg button{background:transparent;border:0;color:var(--dim);font-family:var(--fbody);font-size:11px;font-weight:700;
+  padding:5px 10px;cursor:pointer;transition:.15s;min-width:34px}
+.wseg button:hover{background:rgba(255,255,255,.07);color:var(--txt)}
+.wseg button.on{color:#0d1330;background:var(--wc,var(--mut))}
+.wbadge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;
+  color:var(--wc);background:color-mix(in srgb,var(--wc) 16%,transparent);border:1px solid color-mix(in srgb,var(--wc) 45%,transparent)}
+
+/* parcours en étapes */
+.steps{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.step{flex:1;min-width:150px;border:1px solid var(--line);border-radius:var(--r-md);padding:13px 14px;background:rgba(255,255,255,.03);
+  position:relative;transition:.2s;opacity:.55}
+.step .sn{font-family:var(--fhead);font-size:10px;letter-spacing:1.4px;color:var(--dim);font-weight:800;text-transform:uppercase}
+.step .st{font-weight:700;font-size:14.5px;margin-top:4px}
+.step .ss{font-size:11.5px;color:var(--mut);margin-top:3px;line-height:1.35}
+.step.done{opacity:1;border-color:color-mix(in srgb,var(--teal) 45%,transparent);background:rgba(32,217,166,.08)}
+.step.done .sn{color:var(--teal)}
+.step.cur{opacity:1;border-color:var(--cyan);background:linear-gradient(150deg,rgba(45,212,245,.16),rgba(124,108,246,.08));
+  box-shadow:0 0 24px -10px var(--cyan)}
+.step.cur .sn{color:var(--cyan)}
+.step.done::after{content:'✓';position:absolute;top:11px;right:13px;color:var(--teal);font-weight:800;font-size:13px}
+.step.cur::after{content:'●';position:absolute;top:11px;right:13px;color:var(--cyan);font-size:11px}
+
+/* fuites */
+.leak{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);
+  border-radius:var(--r-md);padding:11px 13px;margin-bottom:8px}
+.leak .lk{flex:1;min-width:0}
+.leak .lk b{font-weight:600}
+.leak .lk .lks{font-size:11.5px;color:var(--mut);margin-top:2px}
+.leak .lka{font-family:var(--fhead);font-weight:800;font-size:17px;color:var(--bad);white-space:nowrap}
+.leaktot{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);
+  background:rgba(255,93,126,.10);border-radius:var(--r-md);padding:13px 15px;margin-bottom:14px}
+.leaktot b{font-family:var(--fhead);font-size:26px;font-weight:800;color:var(--bad)}
+
+/* sources de revenus */
+.srcrow{margin-bottom:11px}
+.srcrow .st1{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;gap:10px}
+.srcrow .st1 b{font-weight:600}
+
 /* détail des dépassements */
 .ovrow{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:var(--r-md);padding:11px 13px;margin-bottom:8px;cursor:pointer;transition:.18s}
 .ovrow:hover{border-color:var(--bad);background:rgba(255,93,126,.09)}
@@ -425,7 +465,11 @@ tbody tr:last-child td{border-bottom:none}
       <h3>Quêtes du mois — objectifs</h3>
       <div id="d-goals"></div>
     </div>
-    <div class="panel" style="flex:1;min-width:300px">
+    <div class="panel" style="flex:1;min-width:280px">
+      <h3>Sources de revenus</h3>
+      <div id="d-sources"></div>
+    </div>
+    <div class="panel" style="flex:1;min-width:280px">
       <h3>Répartition des dépenses (mois)</h3>
       <div id="d-rep"></div>
     </div>
@@ -508,9 +552,16 @@ tbody tr:last-child td{border-bottom:none}
 <!-- ============ PLAN D'ACTION ============ -->
 <section class="screen" id="screen-plan">
   <div class="panel" style="margin-bottom:16px">
-    <h3>Plan d'action — <span id="pl-month" style="color:var(--txt)"></span></h3>
-    <div class="dim" style="font-size:13px;margin-bottom:14px">Ordre du plan : matelas de sécurité → zéro frais bancaires → dettes → épargne automatique. Chaque quête verte est un pas vers le rang D.</div>
+    <h3>Parcours financier — <span id="pl-month" style="color:var(--txt)"></span></h3>
+    <div class="dim" style="font-size:13px;margin-bottom:14px">Une étape à la fois : chaque palier se débloque quand le précédent est tenu.</div>
+    <div class="steps" id="pl-steps"></div>
     <div id="pl-goals"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <h3>Fuites — ce qu'elles coûtent par an</h3>
+    <div id="pl-leaks"></div>
+    <div class="dim" style="font-size:12px;margin-top:8px">Basé sur tes catégories marquées « perdantes » (Paramètres → Dépenses gagnantes), moyenne mensuelle × 12.</div>
   </div>
   <div class="row">
     <div class="panel" style="flex:1.2;min-width:320px">
@@ -569,6 +620,12 @@ tbody tr:last-child td{border-bottom:none}
       <div class="dim" style="font-size:12px;margin-top:8px">Touche une catégorie pour la renommer, changer son groupe ou la supprimer (suppression impossible si des opérations l'utilisent).</div>
     </div>
   </div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Dépenses gagnantes — classement</h3>
+    <div class="dim" style="font-size:12.5px;margin-bottom:12px">Une dépense <b style="color:var(--teal)">gagnante</b> construit quelque chose (santé, outil, protection, dette qui se solde). Une <b style="color:var(--bad)">perdante</b> ne laisse rien derrière elle. Le reste est neutre — c'est la vie.</div>
+    <div id="w-list"></div>
+  </div>
+
   <div class="panel" style="margin-top:16px">
     <h3>Données</h3>
     <div class="note">Les données sont sauvegardées automatiquement dans ce navigateur (localStorage). Pense à exporter régulièrement. Sur iPhone (Readle), utilise « Copier JSON » puis colle le texte dans Notes ou un mail — c'est la sauvegarde la plus fiable.</div>
@@ -754,8 +811,36 @@ function sanitize(s){
   s.plan = Object.assign({matelas:0, matelasCible:500, todos:{}}, s.plan||{});
   if(!Array.isArray(s.plan.items)) s.plan.items = defaultPlanItems(s.plan.todos);
   s.plan.items = s.plan.items.filter(i=>i && i.id && i.t);
+  s.wins = s.wins && typeof s.wins==='object' ? s.wins : {};
+  if(!Object.keys(s.wins).length) seedWins(s);
   return s;
 }
+/* « dépenses gagnantes » (Geffroy) : g = construit quelque chose, p = fuite, n = neutre.
+   Pré-classement des évidences seulement — tout est modifiable dans Paramètres. */
+const WIN_SEED = [
+  {re:/fdj|jeux|loterie/i,                                  w:'p'},
+  {re:/frais bancaire|frais banc|agios|d[ée]couvert|incident/i, w:'p'},
+  {re:/\bsports?\b|salle|fitness/i,                          w:'g'},
+  {re:/sant[ée]|pharmacie|mutuelle|m[ée]decin/i,            w:'g'},
+  {re:/assurance/i,                                          w:'g'},
+  {re:/remboursement|dette|cr[ée]dit conso/i,               w:'g'},
+  {re:/nounou|garde/i,                                       w:'g'},
+  {re:/frais professionnels|formation/i,                     w:'g'},
+  {re:/entretien|r[ée]vision|garage/i,                       w:'g'}
+];
+function seedWins(s){
+  s.cats.forEach(c=>{
+    if(c.group==='revenu') return;
+    const hit = WIN_SEED.find(x=>x.re.test(c.name));
+    s.wins[c.id] = hit ? hit.w : 'n';
+  });
+}
+const WIN_META = {
+  g:{lab:'Gagnante', c:'var(--teal)',  ico:'↗'},
+  n:{lab:'Neutre',   c:'var(--mut)',   ico:'—'},
+  p:{lab:'Perdante', c:'var(--bad)',   ico:'↘'}
+};
+function winOf(catId){ return st.wins[catId] || 'n'; }
 let st = load();
 function load(){
   try{ const s = sanitize(JSON.parse(localStorage.getItem(KEY))); if(s) return s; }catch(e){}
@@ -859,6 +944,53 @@ function targetEF(){
   const avg = ms.reduce((s,a)=>s+a.depCour,0)/ms.length;
   return avg * (+st.settings.efMonths||4);
 }
+/* répartition gagnantes / neutres / perdantes sur les dépenses courantes d'un mois */
+function monthWinSplit(mk){
+  const r = {g:0, n:0, p:0, total:0};
+  st.tx.forEach(t=>{
+    if(mkey(t.date)!==mk) return;
+    const grp = groupOfTx(t);
+    if(grp==='revenu' || grp==='epargne') return;
+    const v = +t.amount||0;
+    r[winOf(t.cat)] += v; r.total += v;
+  });
+  return r;
+}
+/* moyenne mensuelle des fuites (catégories perdantes) sur les mois complets */
+function leakRows(nbMonths){
+  const all = completeMonths();
+  const win = nbMonths>0 ? all.slice(-nbMonths) : all;
+  if(!win.length) return {rows:[], nb:0, total:0};
+  const map = {};
+  win.forEach(m=>st.tx.forEach(t=>{
+    if(mkey(t.date)!==m) return;
+    if(winOf(t.cat)!=='p') return;
+    map[t.cat] = (map[t.cat]||0) + (+t.amount||0);
+  }));
+  const rows = Object.keys(map).map(id=>{
+    const c = catById(id);
+    return {id, name:c?c.name:'?', mois:map[id]/win.length, an:map[id]/win.length*12};
+  }).filter(r=>r.an>0.5).sort((a,b)=>b.an-a.an);
+  return {rows, nb:win.length, total:rows.reduce((s,r)=>s+r.an,0)};
+}
+/* sources de revenus : part de chacune sur les derniers mois complets */
+function incomeSources(nbMonths){
+  const all = completeMonths();
+  const win = nbMonths>0 ? all.slice(-nbMonths) : all;
+  if(!win.length) return {list:[], dep:0, top:'', nb:0};
+  const map = {};
+  win.forEach(m=>st.tx.forEach(t=>{
+    if(mkey(t.date)!==m) return;
+    if(groupOfTx(t)!=='revenu') return;
+    map[t.cat] = (map[t.cat]||0) + (+t.amount||0);
+  }));
+  const tot = Object.values(map).reduce((s,v)=>s+v,0);
+  const list = Object.keys(map).map(id=>{
+    const c = catById(id);
+    return {name:c?c.name:'?', avg:map[id]/win.length, pct: tot>0 ? map[id]/tot*100 : 0};
+  }).filter(s=>s.avg>0.5).sort((a,b)=>b.avg-a.avg);
+  return {list, dep:list.length?list[0].pct:0, top:list.length?list[0].name:'', nb:win.length};
+}
 function rankFor(cumul, target){
   if(!(target>0)) return 0;
   const pct = cumul/target*100;
@@ -956,14 +1088,29 @@ function renderDash(){
   const tauxPct = a.revenu>0 ? a.taux*100 : 0;
   const efPct = target>0 ? cumul/target*100 : 0;
   const budgetPct = a.revenu>0 ? a.depCour/a.revenu*100 : 0;
+  const ws = monthWinSplit(cm);
+  const winPct = ws.total>0 ? ws.g/ws.total*100 : 0;
   const rings = [
     {p:Math.max(0,Math.min(100,tauxPct)), v:a.revenu>0?Math.round(tauxPct)+'%':'—', c:tauxPct>=goalPct?'var(--teal)':'var(--pink)', l:'Taux d\'épargne<br><span class="dim">objectif '+goalPct+' %</span>'},
     {p:Math.max(0,Math.min(100,efPct)), v:target>0?Math.round(efPct)+'%':'—', c:'var(--cyan)', l:'Fonds d\'urgence<br><span class="dim">'+(target>0?eur(cumul)+' / '+eur(target):'cible à définir')+'</span>'},
-    {p:Math.max(0,Math.min(100,budgetPct)), v:a.revenu>0?Math.round(budgetPct)+'%':'—', c:budgetPct>85?'var(--pink)':(budgetPct>70?'var(--warn)':'var(--violet)'), l:'Revenu consommé<br><span class="dim">'+eur(a.depCour)+' de dépenses</span>'}
+    {p:Math.max(0,Math.min(100,budgetPct)), v:a.revenu>0?Math.round(budgetPct)+'%':'—', c:budgetPct>85?'var(--pink)':(budgetPct>70?'var(--warn)':'var(--violet)'), l:'Revenu consommé<br><span class="dim">'+eur(a.depCour)+' de dépenses</span>'},
+    {p:Math.max(0,Math.min(100,winPct)), v:ws.total>0?Math.round(winPct)+'%':'—', c:winPct>=50?'var(--teal)':(winPct>=25?'var(--warn)':'var(--pink)'), l:'Dépenses gagnantes<br><span class="dim">'+(ws.total>0?eur(ws.g)+' construits · '+eur(ws.p)+' perdus':'à classer dans Paramètres')+'</span>'}
   ];
   $('d-rings').innerHTML = rings.map(r=>
     '<div class="ringbox"><div class="ring" style="--p:'+r.p+';--rc:'+r.c+'"><span class="rv">'+r.v+'</span></div>'+
     '<div class="rlab">'+r.l+'</div></div>').join('');
+
+  // sources de revenus (moyenne sur les mois complets récents)
+  const src = incomeSources(3);
+  $('d-sources').innerHTML = src.list.length
+    ? '<div class="quest" style="--qc:'+(src.dep>=80?'var(--warn)':'var(--teal)')+';margin-bottom:12px">'+
+        '<div class="qi">◆</div><div class="qt"><b>Dépendance : '+Math.round(src.dep)+' % '+esc(src.top)+'</b>'+
+        '<div class="ql">'+src.list.length+' source'+(src.list.length>1?'s':'')+' de revenus · moyenne sur '+src.nb+' mois</div></div></div>'+
+      src.list.map(s=>
+        '<div class="srcrow"><div class="st1"><b>'+esc(s.name)+'</b>'+
+        '<span><span class="amount">'+eur(s.avg)+'</span> <span class="dim">'+s.pct.toLocaleString('fr-FR',{maximumFractionDigits:1})+' %</span></span></div>'+
+        '<div class="obar" style="--oc:var(--teal)"><i style="width:'+s.pct+'%"></i></div></div>').join('')
+    : '<div class="empty">Pas encore de revenus enregistrés sur un mois complet.</div>';
 
   // sidebar + topbar
   $('side-coffre').textContent = eur(cumul);
@@ -1424,6 +1571,38 @@ function renderParams(){
           '<button class="icon-btn" title="Modifier">✎</button></div>';
       }).join('') : '<div class="dim" style="font-size:12.5px;padding:4px 2px">Aucune catégorie.</div>');
   }).join('');
+  renderWinList();
+}
+/* --- classement gagnante / neutre / perdante --- */
+function renderWinList(){
+  const groups = GROUPS.filter(g=>g.k!=='revenu' && g.k!=='epargne');
+  let nG=0,nP=0,nN=0;
+  groups.forEach(g=>st.cats.filter(c=>c.group===g.k).forEach(c=>{
+    const w=winOf(c.id); if(w==='g')nG++; else if(w==='p')nP++; else nN++;
+  }));
+  const head = '<div class="toolbar" style="margin-bottom:12px">'+
+    '<span class="wbadge" style="--wc:var(--teal)">↗ '+nG+' gagnantes</span>'+
+    '<span class="wbadge" style="--wc:var(--mut)">— '+nN+' neutres</span>'+
+    '<span class="wbadge" style="--wc:var(--bad)">↘ '+nP+' perdantes</span></div>';
+  $('w-list').innerHTML = head + groups.map(g=>{
+    const cats = st.cats.filter(c=>c.group===g.k);
+    if(!cats.length) return '';
+    return '<div class="cathead" style="color:'+g.c+'">'+g.lab+'</div>'+
+      cats.map(c=>{
+        const w = winOf(c.id);
+        return '<div class="catrow"><b>'+esc(c.name)+'</b><div class="wseg">'+
+          ['g','n','p'].map(k=>'<button class="'+(w===k?'on':'')+'" style="--wc:'+WIN_META[k].c+'" '+
+            'title="'+WIN_META[k].lab+'" onclick="winSet(\''+c.id+'\',\''+k+'\')">'+WIN_META[k].ico+'</button>').join('')+
+          '</div></div>';
+      }).join('');
+  }).join('');
+}
+function winSet(catId, w){
+  st.wins[catId] = w;
+  save();
+  Object.keys(RENDERERS).forEach(k=>{ if(k!=='params') dirtyScreens[k]=true; });
+  renderWinList();
+  sndTick();
 }
 /* --- modale catégorie (compatible mobile) --- */
 let catEditId = null;
@@ -1530,6 +1709,39 @@ function renderPlan(){
      pct: abo<=45 ? 100 : Math.max(0, 45/abo*100), c: abo<=45?'var(--ok)':'var(--warn)', done: abo<=45}
   ];
   $('pl-goals').innerHTML = goals.map(planQuest).join('');
+
+  // parcours en 4 étapes : une seule à la fois
+  const am = monthAgg(cm);
+  const gp = +st.settings.goalPct||20;
+  const objEp = gp/100*am.revenu;
+  const cumulEp = cumulSavings(), cibleEF = targetEF();
+  const steps = [
+    {n:'Étape 1', t:'Matelas de sécurité', s:'Garder '+eur(cible)+' d\'avance sur le compte pour ne plus jamais payer d\'agios.', done: matelas>=cible},
+    {n:'Étape 2', t:'Solder les dettes', s: detteReste>0 ? 'Reste '+eur(detteReste)+' — chaque mensualité libère du revenu.' : 'Plus aucune mensualité à rembourser.', done: detteReste<=0},
+    {n:'Étape 3', t:'Épargne automatique', s: objEp>0 ? 'Virer '+eur(objEp)+' le lendemain de la paie, sans y penser.' : 'Programmer un virement dès la paie.', done: objEp>0 && am.epargne>=objEp},
+    {n:'Étape 4', t:'Investir', s: cibleEF>0 ? 'Une fois le fonds d\'urgence complet ('+eur(cibleEF)+').' : 'Quand le fonds d\'urgence est complet.', done: cibleEF>0 && cumulEp>=cibleEF}
+  ];
+  const curStep = steps.findIndex(s=>!s.done);
+  $('pl-steps').innerHTML = steps.map((s,i)=>{
+    const cls = s.done ? 'done' : (i===curStep ? 'cur' : '');
+    return '<div class="step '+cls+'"><div class="sn">'+s.n+(i===curStep?' · EN COURS':'')+'</div>'+
+      '<div class="st">'+s.t+'</div><div class="ss">'+s.s+'</div></div>';
+  }).join('');
+
+  // fuites annualisées
+  const lk = leakRows(0);
+  if(lk.rows.length){
+    const moisObj = objEp>0 ? lk.total/objEp : 0;
+    $('pl-leaks').innerHTML =
+      '<div class="leaktot"><span class="dim">Total des fuites</span><b>'+eur(lk.total)+' / an</b>'+
+      (moisObj>=0.5 ? '<span class="dim">soit '+moisObj.toLocaleString('fr-FR',{maximumFractionDigits:1})+' mois d\'objectif d\'épargne</span>' : '')+'</div>'+
+      lk.rows.map(r=>
+        '<div class="leak"><div class="lk"><b>'+esc(r.name)+'</b>'+
+        '<div class="lks">'+eur2(r.mois)+' par mois en moyenne sur '+lk.nb+' mois</div></div>'+
+        '<div class="lka">'+eur(r.an)+'<div class="dim" style="font-size:10px;font-weight:600;text-align:right">par an</div></div></div>').join('');
+  } else {
+    $('pl-leaks').innerHTML = '<div class="empty">Aucune catégorie marquée « perdante » pour l\'instant. Va dans Paramètres → Dépenses gagnantes pour classer tes catégories.</div>';
+  }
 
   const items = st.plan.items||[];
   $('pl-todos').innerHTML = items.length ? items.map(td=>{
