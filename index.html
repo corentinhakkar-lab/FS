@@ -221,6 +221,14 @@ tbody tr:last-child td{border-bottom:none}
 .srcrow .st1{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;gap:10px}
 .srcrow .st1 b{font-weight:600}
 
+/* case dépense partagée */
+.split-toggle{flex-direction:row;align-items:flex-start;gap:9px;cursor:pointer;padding:11px 13px;border:1px solid var(--line);
+  border-radius:var(--r-md);background:rgba(124,108,246,.08);line-height:1.4}
+.split-toggle input{width:18px;height:18px;margin-top:1px;accent-color:var(--violet);flex-shrink:0;cursor:pointer}
+.split-toggle b{color:var(--txt)}
+.split-badge{font-size:10px;font-weight:800;color:var(--violet);background:rgba(124,108,246,.16);border:1px solid rgba(124,108,246,.4);
+  border-radius:999px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+
 /* détail des dépassements */
 .ovrow{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:var(--r-md);padding:11px 13px;margin-bottom:8px;cursor:pointer;transition:.18s}
 .ovrow:hover{border-color:var(--bad);background:rgba(255,93,126,.09)}
@@ -654,6 +662,8 @@ tbody tr:last-child td{border-bottom:none}
     <div class="fgrid" style="margin-top:16px">
       <label class="fld">Date<input id="m-date" type="date"></label>
       <label class="fld">Montant (€)<input id="m-montant" type="number" inputmode="decimal" min="0" step="0.01" placeholder="49.99"></label>
+      <label class="fld full split-toggle" for="m-split"><input type="checkbox" id="m-split"><span><b>Dépense partagée</b> — je saisis le montant total, l'app ne garde que ma moitié (÷2)</span></label>
+      <div class="fld full" id="m-splithint" style="display:none;margin-top:-4px"></div>
       <label class="fld full">Libellé<input id="m-label" placeholder="Courses Leclerc, Salaire, Virement Livret A…"></label>
       <label class="fld full">Catégorie<select id="m-cat"></select></label>
       <label class="fld full">Notes<textarea id="m-notes" rows="2" placeholder="optionnel"></textarea></label>
@@ -1228,7 +1238,7 @@ function renderJournal(){
       '<td><b>'+esc(t.label)+'</b>'+(t.notes?'<div class="dim" style="font-size:12px">'+esc(t.notes)+'</div>':'')+'</td>'+
       '<td class="muted">'+esc(c?c.name:'?')+'</td>'+
       '<td><span class="tag" style="background:'+g.c+'18;color:'+g.c+';border:1px solid '+g.c+'55">'+g.lab+'</span></td>'+
-      '<td class="amount" style="color:'+col+'">'+sign+' '+eur2(+t.amount||0)+'</td>'+
+      '<td class="amount" style="color:'+col+'">'+sign+' '+eur2(+t.amount||0)+(t.split?'<span class="split-badge" title="Dépense partagée : ta moitié, total '+eur2((+t.amount||0)*2)+'">½</span>':'')+'</td>'+
       '<td style="white-space:nowrap"><button class="icon-btn" title="Éditer" onclick="openModal(\''+t.id+'\')">✎</button> '+
       '<button class="icon-btn ok" title="Dupliquer" onclick="dupTx(\''+t.id+'\')">⧉</button> '+
       '<button class="icon-btn bad" title="Supprimer" onclick="delTx(\''+t.id+'\')">✗</button></td></tr>';
@@ -1266,7 +1276,7 @@ function detectRecurring(){
     /* nom du mois dans le libellé → mois courant */
     const curName = MOIS[+cm.slice(5)-1];
     MOIS.forEach(mn=>{ label = label.replace(new RegExp('\\b'+mn+'\\b','gi'), curName); });
-    props.push({label, amount:amt, cat:t.cat, sel:true});
+    props.push({label, amount:amt, cat:t.cat, split:!!t.split, sel:true});
   });
   return props;
 }
@@ -1295,7 +1305,7 @@ $('rm-add').onclick = ()=>{
   const sel = recProps.filter(p=>p.sel);
   if(!sel.length){ toast('Rien de sélectionné.'); sndBad(); return; }
   const d = todayISO();
-  sel.forEach(p=>st.tx.push({id:uid(), date:d, label:p.label, amount:p.amount, cat:p.cat, notes:''}));
+  sel.forEach(p=>st.tx.push({id:uid(), date:d, label:p.label, amount:p.amount, cat:p.cat, notes:'', split:!!p.split}));
   save(); $('rm-bg').classList.remove('show');
   toast('◆ '+sel.length+' opération(s) reprises — vérifie les montants dans le Journal.');
   sndTick(); renderAll(); checkRankUp();
@@ -1304,8 +1314,11 @@ $('rm-add').onclick = ()=>{
 function dupTx(id){
   const t = st.tx.find(x=>x.id===id); if(!t) return;
   openModal();
-  $('m-montant').value = t.amount; $('m-label').value = t.label;
+  $('m-split').checked = !!t.split;
+  $('m-montant').value = t.split ? (Math.round(t.amount*2*100)/100) : t.amount;
+  $('m-label').value = t.label;
   $('m-cat').innerHTML = catOptions(t.cat); $('m-notes').value = t.notes||'';
+  updateSplitHint();
 }
 
 /* ================= RENDER : MENSUEL ================= */
@@ -1822,26 +1835,41 @@ function catOptions(sel){
     return '<optgroup label="'+g.lab+'">'+cats.map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</optgroup>';
   }).join('');
 }
+function updateSplitHint(){
+  const on = $('m-split').checked;
+  const v = parseFloat($('m-montant').value);
+  const hint = $('m-splithint');
+  if(on && v>0){
+    hint.style.display='block';
+    hint.innerHTML = '<span class="dim" style="font-size:12px">Total saisi : <b style="color:var(--txt)">'+eur2(v)+'</b> → enregistré (ta moitié) : <b style="color:var(--violet)">'+eur2(Math.round(v/2*100)/100)+'</b></span>';
+  } else { hint.style.display='none'; hint.innerHTML=''; }
+}
 function openModal(id){
   editId = id||null;
   if(id){
     const t = st.tx.find(x=>x.id===id); if(!t) return;
     $('m-title').textContent = 'Modifier l\'opération';
-    $('m-date').value=t.date; $('m-montant').value=t.amount; $('m-label').value=t.label;
+    $('m-date').value=t.date;
+    $('m-split').checked = !!t.split;
+    $('m-montant').value = t.split ? (Math.round(t.amount*2*100)/100) : t.amount;
+    $('m-label').value=t.label;
     $('m-cat').innerHTML = catOptions(t.cat);
     $('m-notes').value=t.notes||'';
     $('m-del').style.display='inline-block';
   } else {
     $('m-title').textContent = 'Nouvelle opération';
-    $('m-date').value=todayISO(); $('m-montant').value=''; $('m-label').value='';
+    $('m-date').value=todayISO(); $('m-split').checked=false; $('m-montant').value=''; $('m-label').value='';
     $('m-cat').innerHTML = catOptions(null);
     $('m-notes').value='';
     $('m-del').style.display='none';
   }
+  updateSplitHint();
   $('m-bg').classList.add('show');
   sndOpen();
   setTimeout(()=>$('m-label').focus(),50);
 }
+$('m-split').addEventListener('change', updateSplitHint);
+$('m-montant').addEventListener('input', updateSplitHint);
 $('m-cancel').onclick = ()=>$('m-bg').classList.remove('show');
 $('m-bg').addEventListener('click',e=>{ if(e.target===$('m-bg')) $('m-bg').classList.remove('show'); });
 $('m-del').onclick = async ()=>{
@@ -1851,23 +1879,26 @@ $('m-del').onclick = async ()=>{
   save(); $('m-bg').classList.remove('show'); toast('Opération supprimée.'); renderAll();
 };
 $('m-save').onclick = async ()=>{
-  const date=$('m-date').value, label=$('m-label').value.trim(), amount=parseFloat($('m-montant').value), cat=$('m-cat').value;
-  if(!date||!label||!(amount>=0)||!cat){ toast('Champs requis : date, libellé, montant, catégorie.'); sndBad(); return; }
-  /* détection de doublon : même date, même catégorie, même montant */
+  const date=$('m-date').value, label=$('m-label').value.trim(), entered=parseFloat($('m-montant').value), cat=$('m-cat').value;
+  if(!date||!label||!(entered>=0)||!cat){ toast('Champs requis : date, libellé, montant, catégorie.'); sndBad(); return; }
+  const split = $('m-split').checked;
+  const amount = split ? Math.round(entered/2*100)/100 : entered; /* on stocke déjà la moitié */
+  /* détection de doublon : même date, même catégorie, même montant (déjà divisé) */
   if(!editId){
     const dup = st.tx.find(t=>t.date===date && t.cat===cat && Math.abs((+t.amount||0)-amount) < 0.005);
     if(dup && !(await sysConfirm('Doublon possible : « '+dup.label+' » ('+eur2(+dup.amount||0)+') existe déjà le '+fdate(date)+' dans la même catégorie. Ajouter quand même ?'))) return;
   }
-  const obj = {date, label, amount, cat, notes:$('m-notes').value.trim()};
+  const obj = {date, label, amount, cat, notes:$('m-notes').value.trim(), split};
   const c = catById(cat), g = groupByK(c.group);
   if(editId){
     Object.assign(st.tx.find(x=>x.id===editId), obj);
     toast('Opération mise à jour.');
   } else {
     st.tx.push({id:uid(), ...obj});
-    if(g.k==='epargne'){ toast('◈ +'+eur2(amount)+' versés au coffre — '+label); }
-    else if(g.k==='revenu'){ toast('▲ LOOT — +'+eur2(amount)+' · '+label); }
-    else { toast('▼ −'+eur2(amount)+' · '+label+' ('+c.name+')'); }
+    const sfx = split ? ' (½ de '+eur2(entered)+')' : '';
+    if(g.k==='epargne'){ toast('◈ +'+eur2(amount)+' versés au coffre — '+label+sfx); }
+    else if(g.k==='revenu'){ toast('▲ LOOT — +'+eur2(amount)+' · '+label+sfx); }
+    else { toast('▼ −'+eur2(amount)+' · '+label+' ('+c.name+')'+sfx); }
     sndTick();
   }
   save(); $('m-bg').classList.remove('show'); renderAll();
