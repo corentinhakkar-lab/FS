@@ -578,6 +578,7 @@ tbody tr:last-child td{border-bottom:none}
       <div class="toolbar" style="margin-top:10px;margin-bottom:0">
         <input id="pl-newtodo" placeholder="Nouvelle action…" style="flex:1;min-width:140px">
         <button class="btn sm" id="pl-addtodo">+ Ajouter</button>
+        <button class="btn ghost sm" id="pl-cleartodos" title="Supprime toutes les actions de la liste">Tout effacer</button>
       </div>
       <div class="dim" style="font-size:12px;margin-top:8px">Touche une action pour la cocher, ✗ pour la supprimer — tout est sauvegardé dans le Système.</div>
     </div>
@@ -1890,6 +1891,13 @@ async function planDelTodo(id){
   save(); toast('Action supprimée.'); renderPlan();
 }
 $('pl-addtodo').onclick = planAddTodo;
+$('pl-cleartodos').onclick = async ()=>{
+  const n = (st.plan.items||[]).length;
+  if(!n){ toast('La liste est déjà vide.'); return; }
+  if(!(await sysConfirm('Effacer les '+n+' action(s) de la liste ? Cette action est définitive.'))) return;
+  st.plan.items = [];
+  save(); toast('Liste remise à zéro.'); renderPlan();
+};
 $('pl-newtodo').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); planAddTodo(); } });
 
 /* ================= RENDER (paresseux : seul l'écran visible est rendu) ================= */
