@@ -624,14 +624,29 @@ tbody tr:last-child td{border-bottom:none}
         <select id="c-group"></select>
         <button class="btn sm" id="c-add">+ Ajouter</button>
       </div>
+      <div class="toolbar" style="margin-bottom:10px">
+        <label class="fld" style="flex-direction:row;align-items:center;gap:8px">Tri
+          <select id="c-sort" onchange="catSortSet(this.value)">
+            <option value="manual">Manuel (▲ ▼)</option>
+            <option value="alpha">Alphabétique (A → Z)</option>
+            <option value="count">Nb d'opérations (↓)</option>
+          </select></label>
+        <button class="btn ghost sm" id="c-freeze" onclick="catFreeze()" style="display:none" title="Garde l'ordre actuel et passe en tri manuel">Figer cet ordre</button>
+      </div>
       <div id="c-list"></div>
-      <div class="dim" style="font-size:12px;margin-top:8px">Touche une catégorie pour la renommer, changer son groupe ou la supprimer (suppression impossible si des opérations l'utilisent).</div>
+      <div class="dim" style="font-size:12px;margin-top:8px">L'ordre choisi s'applique aussi aux listes de catégories à la saisie. Touche une catégorie pour la renommer, changer son groupe ou la supprimer (suppression impossible si des opérations l'utilisent).</div>
     </div>
   </div>
   <div class="panel" style="margin-top:16px">
     <h3>Dépenses gagnantes — classement</h3>
     <div class="dim" style="font-size:12.5px;margin-bottom:12px">Une dépense <b style="color:var(--teal)">gagnante</b> construit quelque chose (santé, outil, protection, dette qui se solde). Une <b style="color:var(--bad)">perdante</b> ne laisse rien derrière elle. Le reste est neutre — c'est la vie.</div>
     <div id="w-list"></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3>Fonds d'urgence — catégories comptées</h3>
+    <div class="dim" style="font-size:12.5px;margin-bottom:12px">Seules les catégories d'épargne <b style="color:var(--teal)">cochées</b> alimentent le coffre et les rangs. Une dette remboursée ou un placement ne constitue pas forcément un matelas disponible : à toi de choisir. Les versements « hors fonds » restent enregistrés et déduits de ton solde.</div>
+    <div id="ef-list"></div>
   </div>
 
   <div class="panel" style="margin-top:16px">
@@ -664,6 +679,7 @@ tbody tr:last-child td{border-bottom:none}
       <label class="fld">Montant (€)<input id="m-montant" type="number" inputmode="decimal" min="0" step="0.01" placeholder="49.99"></label>
       <label class="fld full split-toggle" for="m-split"><input type="checkbox" id="m-split"><span><b>Dépense partagée</b> — je saisis le montant total, l'app ne garde que ma moitié (÷2)</span></label>
       <div class="fld full" id="m-splithint" style="display:none;margin-top:-4px"></div>
+      <label class="fld full split-toggle" for="m-neg"><input type="checkbox" id="m-neg"><span><b>Remboursement / retrait</b> — enregistré en négatif : diminue une dépense ou un revenu, ou retire de l'argent d'une épargne</span></label>
       <label class="fld full">Libellé<input id="m-label" placeholder="Courses Leclerc, Salaire, Virement Livret A…"></label>
       <label class="fld full">Catégorie<select id="m-cat"></select></label>
       <label class="fld full">Notes<textarea id="m-notes" rows="2" placeholder="optionnel"></textarea></label>
@@ -814,7 +830,7 @@ function defaultPlanItems(doneMap){
 }
 function sanitize(s){
   if(!s || !Array.isArray(s.tx) || !Array.isArray(s.cats)) return null;
-  s.settings = Object.assign({goalPct:20, efMonths:4, manualTarget:0, startSavings:0}, s.settings||{});
+  s.settings = Object.assign({goalPct:20, efMonths:4, manualTarget:0, startSavings:0, catSort:'manual'}, s.settings||{});
   s.meta = Object.assign({rank:0}, s.meta||{});
   if(typeof s.sound!=='boolean') s.sound = true;
   s.tx = s.tx.filter(t=>t && t.id && t.date);
@@ -823,6 +839,7 @@ function sanitize(s){
   s.plan.items = s.plan.items.filter(i=>i && i.id && i.t);
   s.wins = s.wins && typeof s.wins==='object' ? s.wins : {};
   if(!Object.keys(s.wins).length) seedWins(s);
+  seedEf(s);
   return s;
 }
 /* « dépenses gagnantes » (Geffroy) : g = construit quelque chose, p = fuite, n = neutre.
@@ -843,6 +860,16 @@ function seedWins(s){
     if(c.group==='revenu') return;
     const hit = WIN_SEED.find(x=>x.re.test(c.name));
     s.wins[c.id] = hit ? hit.w : 'n';
+  });
+}
+/* Fonds d'urgence : par défaut, les catégories d'épargne de type dette / placement / retraite ne comptent pas.
+   Pré-classement uniquement (modifiable dans Paramètres). Une catégorie sans réglage compte (true). */
+const EF_SEED = /remboursement|dette|cr[ée]dit|pr[êe]t|invest|\bpea\b|actions|crypto|bourse|\bper\b|assurance[- ]vie/i;
+function seedEf(s){
+  if(!s.ef || typeof s.ef!=='object') s.ef = {};
+  s.cats.forEach(c=>{
+    if(c.group!=='epargne' || typeof s.ef[c.id]==='boolean') return;
+    s.ef[c.id] = !EF_SEED.test(c.name);
   });
 }
 const WIN_META = {
@@ -866,6 +893,7 @@ function load(){
 let aggCache = {};
 function save(){
   aggCache = {};
+  seedEf(st);
   try{ localStorage.setItem(KEY, JSON.stringify(st)); }
   catch(e){ toast('⚠ Sauvegarde locale impossible (stockage plein ?) — exporte tes données.'); }
 }
@@ -879,6 +907,19 @@ function eur(n){ return (Math.round(n*100)/100).toLocaleString('fr-FR',{maximumF
 function eur2(n){ return (Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; }
 function fdate(iso){ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y.slice(2); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* affichage d'une opération (gère les montants négatifs : remboursement, retrait) */
+function txView(t,g){
+  const a = +t.amount||0, neg = a<0;
+  const sign = ((g.k==='revenu') !== neg) ? '+' : '−';
+  let col;
+  if(!neg) col = g.k==='revenu' ? 'var(--ok)' : (g.k==='epargne' ? 'var(--gold)' : 'var(--bad)');
+  else col = g.k==='revenu' ? 'var(--bad)' : (g.k==='epargne' ? 'var(--warn)' : 'var(--ok)');
+  return {sign, col, abs:Math.abs(a), neg};
+}
+function setAmountField(t){
+  const a = +t.amount||0, full = t.split ? Math.round(Math.abs(a)*2*100)/100 : Math.abs(a);
+  $('m-montant').value = full; $('m-neg').checked = a<0;
+}
 function catById(id){ return st.cats.find(c=>c.id===id); }
 function groupByK(k){ return GROUPS.find(g=>g.k===k); }
 function groupOfTx(t){ const c=catById(t.cat); return c?c.group:'pro'; }
@@ -944,8 +985,14 @@ function allMonths(){
   set.add(mkey(new Date()));
   return [...set].sort();
 }
+function efOf(catId){ return !st.ef || st.ef[catId] !== false; }
+/* coffre = capital de départ + épargne des catégories cochées « fonds d'urgence » (retraits inclus, montants négatifs) */
 function cumulSavings(){
-  return (+st.settings.startSavings||0) + st.tx.reduce((s,t)=> s + (groupOfTx(t)==='epargne' ? (+t.amount||0) : 0), 0);
+  return (+st.settings.startSavings||0) + st.tx.reduce((s,t)=> s + (groupOfTx(t)==='epargne' && efOf(t.cat) ? (+t.amount||0) : 0), 0);
+}
+/* épargne placée hors fonds d'urgence (dettes, placements, retraite…) — informatif */
+function cumulOutsideEF(){
+  return st.tx.reduce((s,t)=> s + (groupOfTx(t)==='epargne' && !efOf(t.cat) ? (+t.amount||0) : 0), 0);
 }
 function targetEF(){
   if(+st.settings.manualTarget>0) return +st.settings.manualTarget;
@@ -1176,11 +1223,10 @@ function renderDash(){
   const last = [...st.tx].sort((x,y)=> y.date.localeCompare(x.date) || String(y.id).localeCompare(String(x.id))).slice(0,6);
   $('d-last').innerHTML = last.length ? last.map(t=>{
     const c = catById(t.cat), g = groupByK(c?c.group:'pro');
-    const sign = g.k==='revenu' ? '+' : '−';
-    const col = g.k==='revenu' ? 'var(--ok)' : (g.k==='epargne' ? 'var(--gold)' : 'var(--bad)');
+    const v = txView(t,g), sign = v.sign, col = v.col;
     return '<div class="quest" style="--qc:'+g.c+'"><div class="qi">'+(g.k==='revenu'?'▲':(g.k==='epargne'?'◈':'▼'))+'</div>'+
       '<div class="qt"><b>'+esc(t.label)+'</b><div class="ql">'+esc(c?c.name:'?')+' · '+g.lab+'</div></div>'+
-      '<div class="qd"><span class="amount" style="color:'+col+'">'+sign+' '+eur2(+t.amount||0)+'</span><br><span class="dim">'+fdate(t.date)+'</span></div></div>';
+      '<div class="qd"><span class="amount" style="color:'+col+'">'+sign+' '+eur2(v.abs)+(v.neg?' ↩':'')+'</span><br><span class="dim">'+fdate(t.date)+'</span></div></div>';
   }).join('') : '<div class="empty">Aucune opération enregistrée. Lance le grind, Épargnant.</div>';
 }
 
@@ -1242,14 +1288,13 @@ function renderJournal(){
   $('t-empty').style.display = list.length?'none':'block';
   $('t-tx').innerHTML = list.map(t=>{
     const c = catById(t.cat), g = groupByK(c?c.group:'pro');
-    const sign = g.k==='revenu' ? '+' : '−';
-    const col = g.k==='revenu' ? 'var(--ok)' : (g.k==='epargne' ? 'var(--gold)' : 'var(--bad)');
+    const v = txView(t,g), sign = v.sign, col = v.col;
     return '<tr>'+
       '<td>'+fdate(t.date)+'</td>'+
       '<td><b>'+esc(t.label)+'</b>'+(t.notes?'<div class="dim" style="font-size:12px">'+esc(t.notes)+'</div>':'')+'</td>'+
       '<td class="muted">'+esc(c?c.name:'?')+'</td>'+
       '<td><span class="tag" style="background:'+g.c+'18;color:'+g.c+';border:1px solid '+g.c+'55">'+g.lab+'</span></td>'+
-      '<td class="amount" style="color:'+col+'">'+sign+' '+eur2(+t.amount||0)+(t.split?'<span class="split-badge" title="Dépense partagée : ta moitié, total '+eur2((+t.amount||0)*2)+'">½</span>':'')+'</td>'+
+      '<td class="amount" style="color:'+col+'">'+sign+' '+eur2(v.abs)+(v.neg?'<span class="split-badge" title="Remboursement / retrait (montant négatif)">↩</span>':'')+(t.split?'<span class="split-badge" title="Dépense partagée : ta moitié, total '+eur2((+t.amount||0)*2)+'">½</span>':'')+'</td>'+
       '<td style="white-space:nowrap"><button class="icon-btn" title="Éditer" onclick="openModal(\''+t.id+'\')">✎</button> '+
       '<button class="icon-btn ok" title="Dupliquer" onclick="dupTx(\''+t.id+'\')">⧉</button> '+
       '<button class="icon-btn bad" title="Supprimer" onclick="delTx(\''+t.id+'\')">✗</button></td></tr>';
@@ -1326,7 +1371,7 @@ function dupTx(id){
   const t = st.tx.find(x=>x.id===id); if(!t) return;
   openModal();
   $('m-split').checked = !!t.split;
-  $('m-montant').value = t.split ? (Math.round(t.amount*2*100)/100) : t.amount;
+  setAmountField(t);
   $('m-label').value = t.label;
   $('m-cat').innerHTML = catOptions(t.cat); $('m-notes').value = t.notes||'';
   updateSplitHint();
@@ -1531,7 +1576,7 @@ function renderRangs(){
   const target = targetEF();
   const ri = rankFor(cumul, target);
   $('ranks-cible').innerHTML = target>0
-    ? 'Cible fonds d\'urgence : <b style="color:var(--gold)">'+eur(target)+'</b> ('+(+st.settings.manualTarget>0?'cible manuelle':'auto : dépenses courantes moy. × '+st.settings.efMonths+' mois')+') · Coffre actuel : <b style="color:var(--acc)">'+eur(cumul)+'</b>'
+    ? 'Cible fonds d\'urgence : <b style="color:var(--gold)">'+eur(target)+'</b> ('+(+st.settings.manualTarget>0?'cible manuelle':'auto : dépenses courantes moy. × '+st.settings.efMonths+' mois')+') · Coffre actuel : <b style="color:var(--acc)">'+eur(cumul)+'</b>'+(Math.abs(cumulOutsideEF())>=1?' <span class="dim">· hors fonds d\'urgence : '+eur(cumulOutsideEF())+'</span>':'')
     : 'Cible indéfinie pour l\'instant. Saisis des dépenses ou fixe une cible manuelle dans Paramètres.';
   $('ranks-legend').innerHTML = RANKS.map((r,i)=>
     '<div class="rankcard'+(i===ri?' cur':'')+(r.l==='S'?' s':'')+'" style="--c:'+r.c+'">'+
@@ -1586,16 +1631,45 @@ function renderParams(){
   $('s-target').value = st.settings.manualTarget||'';
   $('s-start').value = st.settings.startSavings||'';
   $('c-group').innerHTML = GROUPS.map(g=>'<option value="'+g.k+'">'+g.lab+'</option>').join('');
+  $('c-sort').value = st.settings.catSort||'manual';
+  $('c-freeze').style.display = (st.settings.catSort||'manual')==='manual' ? 'none' : 'inline-block';
   $('c-list').innerHTML = GROUPS.map(g=>{
-    const cats = st.cats.filter(c=>c.group===g.k);
+    const cats = sortedCats(g.k), manual = (st.settings.catSort||'manual')==='manual';
     return '<div class="cathead" style="color:'+g.c+'">'+g.lab+' ('+cats.length+')</div>'+
-      (cats.length ? cats.map(c=>{
+      (cats.length ? cats.map((c,i)=>{
         const n = st.tx.filter(t=>t.cat===c.id).length;
-        return '<div class="catrow" onclick="openCatModal(\''+c.id+'\')" style="cursor:pointer"><b>'+esc(c.name)+'</b><span class="cnt">'+(n?n+' op.':'')+'</span>'+
+        const mv = manual ? '<button class="icon-btn" title="Monter" '+(i===0?'disabled style="opacity:.3;cursor:default" ':'')+'onclick="event.stopPropagation();catMove(\''+c.id+'\',-1)">▲</button>'+
+          '<button class="icon-btn" title="Descendre" '+(i===cats.length-1?'disabled style="opacity:.3;cursor:default" ':'')+'onclick="event.stopPropagation();catMove(\''+c.id+'\',1)">▼</button>' : '';
+        return '<div class="catrow" onclick="openCatModal(\''+c.id+'\')" style="cursor:pointer"><b>'+esc(c.name)+'</b><span class="cnt">'+(n?n+' op.':'')+'</span>'+mv+
           '<button class="icon-btn" title="Modifier">✎</button></div>';
       }).join('') : '<div class="dim" style="font-size:12.5px;padding:4px 2px">Aucune catégorie.</div>');
   }).join('');
   renderWinList();
+  renderEfList();
+}
+/* --- fonds d'urgence : catégories d'épargne comptées --- */
+function renderEfList(){
+  const cats = st.cats.filter(c=>c.group==='epargne');
+  if(!cats.length){ $('ef-list').innerHTML = '<div class="empty">Aucune catégorie d\'épargne.</div>'; return; }
+  const out = cumulOutsideEF();
+  $('ef-list').innerHTML =
+    '<div class="toolbar" style="margin-bottom:12px"><span class="wbadge" style="--wc:var(--acc)">Coffre : '+eur(cumulSavings())+'</span>'+
+    '<span class="wbadge" style="--wc:var(--mut)">Hors fonds d\'urgence : '+eur(out)+'</span></div>'+
+    cats.map(c=>{
+      const on = efOf(c.id);
+      const tot = st.tx.filter(t=>t.cat===c.id).reduce((s,t)=>s+(+t.amount||0),0);
+      return '<div class="catrow"><b>'+esc(c.name)+'</b><span class="cnt">'+(tot?eur(tot):'')+'</span>'+
+        '<div class="wseg"><button class="'+(on?'on':'')+'" style="--wc:var(--teal)" title="Compte dans le fonds d\'urgence" onclick="efSet(\''+c.id+'\',true)">✓</button>'+
+        '<button class="'+(!on?'on':'')+'" style="--wc:var(--mut)" title="Ne compte pas" onclick="efSet(\''+c.id+'\',false)">✗</button></div></div>';
+    }).join('');
+}
+function efSet(catId, v){
+  st.ef[catId] = !!v;
+  save();
+  Object.keys(RENDERERS).forEach(k=>{ if(k!=='params') dirtyScreens[k]=true; });
+  renderEfList();
+  sndTick();
+  checkRankUp();
 }
 /* --- classement gagnante / neutre / perdante --- */
 function renderWinList(){
@@ -1839,9 +1913,35 @@ function renderAll(){
 
 /* ================= MODAL ================= */
 let editId = null;
+/* tri des catégories d'un groupe : manuel (ordre du tableau), alphabétique, ou par nombre d'opérations */
+function sortedCats(gk){
+  const cats = st.cats.filter(c=>c.group===gk), mode = st.settings.catSort||'manual';
+  if(mode==='alpha') return cats.sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+  if(mode==='count'){
+    const n = {}; st.tx.forEach(t=>{ n[t.cat]=(n[t.cat]||0)+1; });
+    return cats.sort((a,b)=>(n[b.id]||0)-(n[a.id]||0) || a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+  }
+  return cats;
+}
+function catMove(id, dir){
+  const c = catById(id); if(!c) return;
+  const grp = st.cats.filter(x=>x.group===c.group);
+  const i = grp.findIndex(x=>x.id===id), j = i+dir;
+  if(j<0 || j>=grp.length) return;
+  const a = st.cats.indexOf(grp[i]), b = st.cats.indexOf(grp[j]);
+  [st.cats[a], st.cats[b]] = [st.cats[b], st.cats[a]];
+  save(); renderParams(); sndTick();
+}
+function catSortSet(mode){
+  st.settings.catSort = mode; save(); renderParams(); sndTick();
+}
+function catFreeze(){
+  st.cats = GROUPS.reduce((arr,g)=>arr.concat(sortedCats(g.k)), []);
+  st.settings.catSort = 'manual'; save(); renderParams(); toast('Ordre figé : tu peux maintenant le réorganiser à la main.'); sndTick();
+}
 function catOptions(sel){
   return GROUPS.map(g=>{
-    const cats = st.cats.filter(c=>c.group===g.k);
+    const cats = sortedCats(g.k);
     if(!cats.length) return '';
     return '<optgroup label="'+g.lab+'">'+cats.map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</optgroup>';
   }).join('');
@@ -1862,14 +1962,14 @@ function openModal(id){
     $('m-title').textContent = 'Modifier l\'opération';
     $('m-date').value=t.date;
     $('m-split').checked = !!t.split;
-    $('m-montant').value = t.split ? (Math.round(t.amount*2*100)/100) : t.amount;
+    setAmountField(t);
     $('m-label').value=t.label;
     $('m-cat').innerHTML = catOptions(t.cat);
     $('m-notes').value=t.notes||'';
     $('m-del').style.display='inline-block';
   } else {
     $('m-title').textContent = 'Nouvelle opération';
-    $('m-date').value=todayISO(); $('m-split').checked=false; $('m-montant').value=''; $('m-label').value='';
+    $('m-date').value=todayISO(); $('m-split').checked=false; $('m-montant').value=''; $('m-neg').checked=false; $('m-label').value='';
     $('m-cat').innerHTML = catOptions(null);
     $('m-notes').value='';
     $('m-del').style.display='none';
@@ -1893,7 +1993,8 @@ $('m-save').onclick = async ()=>{
   const date=$('m-date').value, label=$('m-label').value.trim(), entered=parseFloat($('m-montant').value), cat=$('m-cat').value;
   if(!date||!label||!(entered>=0)||!cat){ toast('Champs requis : date, libellé, montant, catégorie.'); sndBad(); return; }
   const split = $('m-split').checked;
-  const amount = split ? Math.round(entered/2*100)/100 : entered; /* on stocke déjà la moitié */
+  const sgn = $('m-neg').checked ? -1 : 1;
+  const amount = (split ? Math.round(entered/2*100)/100 : entered) * sgn; /* on stocke déjà la moitié ; négatif = remboursement / retrait */
   /* détection de doublon : même date, même catégorie, même montant (déjà divisé) */
   if(!editId){
     const dup = st.tx.find(t=>t.date===date && t.cat===cat && Math.abs((+t.amount||0)-amount) < 0.005);
@@ -1907,9 +2008,10 @@ $('m-save').onclick = async ()=>{
   } else {
     st.tx.push({id:uid(), ...obj});
     const sfx = split ? ' (½ de '+eur2(entered)+')' : '';
-    if(g.k==='epargne'){ toast('◈ +'+eur2(amount)+' versés au coffre — '+label+sfx); }
-    else if(g.k==='revenu'){ toast('▲ LOOT — +'+eur2(amount)+' · '+label+sfx); }
-    else { toast('▼ −'+eur2(amount)+' · '+label+' ('+c.name+')'+sfx); }
+    const ab = Math.abs(amount);
+    if(g.k==='epargne'){ toast(amount<0 ? '◈ −'+eur2(ab)+' retirés de l\'épargne — '+label+sfx : '◈ +'+eur2(ab)+' versés au coffre — '+label+sfx); }
+    else if(g.k==='revenu'){ toast(amount<0 ? '▼ −'+eur2(ab)+' (revenu annulé / repris) · '+label+sfx : '▲ LOOT — +'+eur2(ab)+' · '+label+sfx); }
+    else { toast(amount<0 ? '↩ +'+eur2(ab)+' remboursés · '+label+' ('+c.name+')'+sfx : '▼ −'+eur2(ab)+' · '+label+' ('+c.name+')'+sfx); }
     sndTick();
   }
   save(); $('m-bg').classList.remove('show'); renderAll();
