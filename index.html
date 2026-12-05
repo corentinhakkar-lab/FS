@@ -614,7 +614,7 @@ tbody tr:last-child td{border-bottom:none}
         <label class="fld">Cible fonds d'urgence manuelle (€)<input id="s-target" type="number" min="0" step="50" placeholder="0 = calcul auto"></label>
         <label class="fld">Épargne déjà constituée (€)<input id="s-start" type="number" min="0" step="10" placeholder="capital de départ du coffre"></label>
       </div>
-      <div class="dim" style="font-size:12.5px;margin-top:10px">Cible auto = dépenses courantes moyennes/mois × nombre de mois. Renseigne une cible manuelle pour la figer.</div>
+      <div class="dim" style="font-size:12.5px;margin-top:10px">Cible auto = dépenses courantes moyennes/mois (mois complets) × nombre de mois. Renseigne une cible manuelle pour la figer.</div>
       <div style="margin-top:14px"><button class="btn ok sm" id="s-save">✓ Enregistrer les réglages</button></div>
     </div>
     <div class="panel" style="flex:1.2;min-width:320px">
@@ -793,7 +793,7 @@ const GROUPS = [
 const RANKS = [
   {l:'E', name:'Épargnant de rang E', pct:0,   c:'#AAA298', title:'PORTEUR',            desc:'Le grind commence. Chaque euro versé au coffre compte.'},
   {l:'D', name:'Épargnant de rang D', pct:15,  c:'#7FDDB4', title:'ÉPARGNANT CONFIRMÉ', desc:'15 % de la cible fonds d\'urgence atteints. La machine est lancée.'},
-  {l:'C', name:'Épargnant de rang C', pct:30,  c:'#6BC7D8', title:'ÉLITE',              desc:'30 % de la cible. Tu tiens presque un mois de dépenses d\'avance.'},
+  {l:'C', name:'Épargnant de rang C', pct:30,  c:'#6BC7D8', title:'ÉLITE',              desc:'30 % de la cible atteints. Le matelas de sécurité prend forme.'},
   {l:'B', name:'Épargnant de rang B', pct:50,  c:'#F0A16B', title:'VÉTÉRAN',            desc:'La moitié du fonds d\'urgence est sécurisée.'},
   {l:'A', name:'Épargnant de rang A', pct:75,  c:'#F0813C', title:'MAÎTRE DU COFFRE',   desc:'75 % de la cible. Dernière ligne droite vers la sécurité.'},
   {l:'S', name:'Épargnant de rang S', pct:100, c:'#F7D08A', title:'RANG S',             desc:'OBJECTIF : fonds d\'urgence complet. Le sommet officiel.'},
@@ -816,14 +816,14 @@ const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août'
 function pad(n){ return String(n).padStart(2,'0'); }
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DEFAULT_PLAN_ITEMS = [
-  {id:'paypal',  t:'Identifier le prélèvement PayPal de 57,25 €',              l:'Mars + avril = 114 € non identifiés — historique PayPal'},
-  {id:'frais',   t:'Appeler la banque : remboursement des frais d\'incidents', l:'Souvent accordé sur simple demande'},
-  {id:'assur',   t:'Vérifier le doublon assurance habitation MAIF / MACIF',    l:'Deux contrats habitation qui se chevauchent ?'},
-  {id:'paje',    t:'Vérifier le crédit d\'impôt garde d\'enfant (Pajemploi)',  l:'50 % des frais nets, jusqu\'à 1 750 €/an'},
-  {id:'caf',     t:'Simuler la prime d\'activité sur caf.fr',                  l:'5 minutes, potentiellement plusieurs centaines d\'€/an'},
+  {id:'paypal',  t:'Identifier les prélèvements non reconnus',                  l:'Repère-les dans le relevé bancaire et l\'historique des moyens de paiement'},
+  {id:'frais',   t:'Contacter la banque au sujet des frais d\'incidents',      l:'Demande un remboursement et vérifie sur le relevé que les frais ne reviennent pas'},
+  {id:'assur',   t:'Vérifier les doublons d\'assurance',                       l:'Deux contrats qui couvrent le même risque ?'},
+  {id:'paje',    t:'Vérifier le crédit d\'impôt garde d\'enfant hors domicile', l:'50 % des frais nets (après aides), plafond de 3 500 € de frais par enfant de moins de 6 ans, soit 1 750 € de crédit max.'},
+  {id:'caf',     t:'Simuler la prime d\'activité sur caf.fr',                  l:'Simulation en quelques minutes, sans engagement'},
   {id:'salaire', t:'Préparer le point salaire / variable avec chiffres',       l:'CA, marges, dossiers gagnés — le levier n°1'},
-  {id:'skool',   t:'Décider : Skool + Capcut, je lance ou je résilie',         l:'≈ 45 €/mois d\'abonnements en pause'},
-  {id:'carte',   t:'Ajouter la cotisation carte 47,60 € du 22/05 au Journal',  l:'Oubliée lors de l\'import des relevés'}
+  {id:'skool',   t:'Faire le tri dans les abonnements',                        l:'Je continue ou je résilie, pour chacun'},
+  {id:'carte',   t:'Ajouter au Journal les opérations oubliées',               l:'Compare avec le relevé bancaire du mois'}
 ];
 function defaultPlanItems(doneMap){
   return DEFAULT_PLAN_ITEMS.map(td=>({id:td.id, t:td.t, l:td.l, done:!!(doneMap && doneMap[td.id])}));
@@ -996,7 +996,10 @@ function cumulOutsideEF(){
 }
 function targetEF(){
   if(+st.settings.manualTarget>0) return +st.settings.manualTarget;
-  const ms = allMonths().map(monthAgg).filter(a=>a.depCour>0);
+  /* mois complets uniquement : le mois en cours est partiel et tirerait la cible vers le bas.
+     Repli sur tous les mois tant qu'aucun mois n'est terminé. */
+  let ms = completeMonths().map(monthAgg).filter(a=>a.depCour>0);
+  if(!ms.length) ms = allMonths().map(monthAgg).filter(a=>a.depCour>0);
   if(!ms.length) return 0;
   const avg = ms.reduce((s,a)=>s+a.depCour,0)/ms.length;
   return avg * (+st.settings.efMonths||4);
