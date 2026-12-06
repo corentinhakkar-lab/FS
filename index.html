@@ -358,9 +358,11 @@ tbody tr:last-child td{border-bottom:none}
 .note{font-size:13px;color:var(--warn);background:rgba(255,181,71,.09);border:1px solid rgba(255,181,71,.28);padding:13px 15px;border-radius:var(--r-md)}
 
 @media(max-width:960px){
-  /* sidebar → bandeau horizontal : les positions collantes glitchent dans les webviews iOS (Readle) */
-  .app{flex-direction:column}
-  .sidebar{width:100%;height:auto;position:static;flex-direction:row;align-items:center;gap:10px;overflow-x:auto;overflow-y:hidden;
+  /* sidebar → bandeau horizontal FIXE en haut (position:fixed, plus fiable que sticky dans les webviews iOS).
+     La hauteur du bandeau est mesurée en JS (--navh) pour décaler le contenu. */
+  .app{flex-direction:column;padding-top:var(--navh,66px)}
+  .sidebar{width:100%;height:auto;position:fixed;top:0;left:0;right:0;z-index:50;
+    background:linear-gradient(180deg,#1a2043,#161b3a);flex-direction:row;align-items:center;gap:10px;overflow-x:auto;overflow-y:hidden;
     padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);-webkit-backdrop-filter:none;backdrop-filter:none}
   .brand{padding:0 6px 0 2px;flex-shrink:0}
   .brand .gem{width:34px;height:34px;font-size:16px}
@@ -2028,6 +2030,19 @@ $('m-save').onclick = async ()=>{
   save(); $('m-bg').classList.remove('show'); renderAll();
   checkRankUp();
 };
+
+/* ================= BANDEAU DE MENU FIXE (mobile) ================= */
+/* Le bandeau est en position:fixed sous 960 px : on mesure sa hauteur pour décaler le contenu. */
+(function(){
+  const sb = document.querySelector('.sidebar');
+  if(!sb) return;
+  const setNavH = ()=>document.documentElement.style.setProperty('--navh', sb.offsetHeight+'px');
+  setNavH();
+  addEventListener('resize', setNavH);
+  addEventListener('orientationchange', setNavH);
+  addEventListener('load', setNavH);
+  if(window.ResizeObserver) new ResizeObserver(setNavH).observe(sb);
+})();
 
 /* ================= OUVERTURE EN HAUT DE PAGE ================= */
 /* Désactive la restauration automatique de la position de scroll */
