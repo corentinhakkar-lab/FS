@@ -288,6 +288,11 @@ tbody tr:last-child td{border-bottom:none}
 .barchart .b{flex:1;min-width:18px;max-width:70px;background:linear-gradient(180deg,var(--cyan),var(--violet));position:relative;transition:.2s;
   border-radius:8px;box-shadow:0 8px 22px -10px rgba(45,212,245,.8)}
 .barchart .b:hover{filter:brightness(1.15)}
+/* beaucoup de mois : barres resserrées pour tenir dans l'écran */
+.barchart.dense{gap:3px;padding-left:2px;padding-right:2px}
+.barchart.dense .b{min-width:4px}
+.barchart.dense .b em{font-size:8.5px}
+.barchart.xdense .b em{display:none}
 .barchart .b span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--dim);white-space:nowrap}
 .barchart .b em{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10.5px;color:var(--mut);white-space:nowrap;font-family:var(--fhead);font-weight:700}
 .goal-line{position:absolute;left:0;right:0;border-top:1.5px dashed var(--gold);opacity:.75}
@@ -518,6 +523,10 @@ tbody tr:last-child td{border-bottom:none}
 
 <!-- ============ MENSUEL ============ -->
 <section class="screen" id="screen-mensuel">
+  <div class="toolbar" style="margin-bottom:12px">
+    <label class="fld" style="flex-direction:row;align-items:center;gap:8px">Période <select id="per-m" onchange="setPeriod(this.value)"></select></label>
+    <span class="dim" id="per-m-cap" style="font-size:12.5px"></span>
+  </div>
   <div class="panel" style="margin-bottom:16px">
     <h3>Épargne mensuelle (versements vers le coffre)</h3>
     <div style="position:relative"><div class="barchart" id="h-chart"></div></div>
@@ -601,6 +610,10 @@ tbody tr:last-child td{border-bottom:none}
   </div>
   <div class="panel">
     <h3>Progression du coffre</h3>
+    <div class="toolbar" style="margin-bottom:12px">
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px">Période <select id="per-r" onchange="setPeriod(this.value)"></select></label>
+      <span class="dim" id="per-r-cap" style="font-size:12.5px"></span>
+    </div>
     <div id="r-chart" style="margin-bottom:14px"></div>
     <div id="r-prog"></div>
   </div>
@@ -616,8 +629,15 @@ tbody tr:last-child td{border-bottom:none}
         <label class="fld">Fonds d'urgence (mois de dépenses)<input id="s-efmonths" type="number" min="1" max="24" step="1"></label>
         <label class="fld">Cible fonds d'urgence manuelle (€)<input id="s-target" type="number" min="0" step="50" placeholder="0 = calcul auto"></label>
         <label class="fld">Épargne déjà constituée (€)<input id="s-start" type="number" min="0" step="10" placeholder="capital de départ du coffre"></label>
+        <label class="fld">Fenêtre des moyennes (cible, fuites, revenu moyen)
+          <select id="s-avgwin">
+            <option value="6">6 derniers mois</option>
+            <option value="12">12 derniers mois (glissant)</option>
+            <option value="24">24 derniers mois</option>
+            <option value="0">Tout l'historique</option>
+          </select></label>
       </div>
-      <div class="dim" style="font-size:12.5px;margin-top:10px">Cible auto = dépenses courantes moyennes/mois (mois complets) × nombre de mois. Renseigne une cible manuelle pour la figer.</div>
+      <div class="dim" style="font-size:12.5px;margin-top:10px">Cible auto = dépenses courantes moyennes/mois (fenêtre des moyennes ci-dessus, mois complets) × nombre de mois. Renseigne une cible manuelle pour la figer.</div>
       <div style="margin-top:14px"><button class="btn ok sm" id="s-save">✓ Enregistrer les réglages</button></div>
     </div>
     <div class="panel" style="flex:1.2;min-width:320px">
@@ -833,7 +853,7 @@ function defaultPlanItems(doneMap){
 }
 function sanitize(s){
   if(!s || !Array.isArray(s.tx) || !Array.isArray(s.cats)) return null;
-  s.settings = Object.assign({goalPct:20, efMonths:4, manualTarget:0, startSavings:0, catSort:'manual'}, s.settings||{});
+  s.settings = Object.assign({goalPct:20, efMonths:4, manualTarget:0, startSavings:0, catSort:'manual', avgMonths:12, period:'12'}, s.settings||{});
   s.meta = Object.assign({rank:0}, s.meta||{});
   if(typeof s.sound!=='boolean') s.sound = true;
   s.tx = s.tx.filter(t=>t && t.id && t.date);
@@ -988,6 +1008,51 @@ function allMonths(){
   set.add(mkey(new Date()));
   return [...set].sort();
 }
+/* ---- Période d'affichage (Mensuel, Rangs) et fenêtre des moyennes ---- */
+const MOIS_ABR = ['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+function mabr(mk){ return MOIS_ABR[+mk.slice(5,7)-1]; }
+function effPeriod(months){
+  const p = String(st.settings.period||'12');
+  if(p==='all' || p==='6' || p==='12') return p;
+  if(p[0]==='y' && months.some(m=>m.slice(0,4)===p.slice(1))) return p;
+  return '12';
+}
+/* mois affichés selon la période choisie (months trié du plus ancien au plus récent) */
+function periodList(months){
+  const p = effPeriod(months);
+  if(p==='all') return months;
+  if(p[0]==='y') return months.filter(m=>m.slice(0,4)===p.slice(1));
+  return months.slice(-(+p));
+}
+function fillPeriodSelects(){
+  const months = allMonths(), cur = effPeriod(months), thisY = String(new Date().getFullYear());
+  const years = [...new Set(months.map(m=>m.slice(0,4)))].sort().reverse();
+  const html = '<option value="6">6 derniers mois</option><option value="12">12 derniers mois</option>'+
+    years.map(y=>'<option value="y'+y+'">Année '+y+(y===thisY?' (en cours)':'')+'</option>').join('')+
+    '<option value="all">Tout l\'historique</option>';
+  const view = periodList(months);
+  const cap = view.length ? mlabel(view[0])+' → '+mlabel(view[view.length-1])+' · '+view.length+' mois' : '';
+  ['per-m','per-r'].forEach(id=>{
+    const el = $(id); if(!el) return;
+    el.innerHTML = html; el.value = cur;
+    const c = $(id+'-cap'); if(c) c.textContent = cap;
+  });
+}
+function setPeriod(v){
+  st.settings.period = v; save();
+  renderMensuel(); renderRangs(); sndTick();
+}
+/* étiquettes d'axe : on n'en affiche qu'une sur 2 ou 3 quand il y a beaucoup de mois */
+function labelStep(n){ return n>26 ? 3 : (n>14 ? 2 : 1); }
+/* fenêtre des moyennes : N derniers mois COMPLETS (0 = tout l'historique) */
+function avgWindow(){
+  const all = completeMonths(), n = +st.settings.avgMonths;
+  return n>0 ? all.slice(-n) : all;
+}
+function avgLabel(){
+  const n = +st.settings.avgMonths;
+  return n>0 ? 'sur les '+n+' derniers mois complets' : 'sur tout l\'historique';
+}
 function efOf(catId){ return !st.ef || st.ef[catId] !== false; }
 /* coffre = capital de départ + épargne des catégories cochées « fonds d'urgence » (retraits inclus, montants négatifs) */
 function cumulSavings(){
@@ -1001,7 +1066,7 @@ function targetEF(){
   if(+st.settings.manualTarget>0) return +st.settings.manualTarget;
   /* mois complets uniquement : le mois en cours est partiel et tirerait la cible vers le bas.
      Repli sur tous les mois tant qu'aucun mois n'est terminé. */
-  let ms = completeMonths().map(monthAgg).filter(a=>a.depCour>0);
+  let ms = avgWindow().map(monthAgg).filter(a=>a.depCour>0);
   if(!ms.length) ms = allMonths().map(monthAgg).filter(a=>a.depCour>0);
   if(!ms.length) return 0;
   const avg = ms.reduce((s,a)=>s+a.depCour,0)/ms.length;
@@ -1391,17 +1456,25 @@ function renderMensuel(){
   $('h-empty').style.display = hasData?'none':'block';
 
   const goalPct = +st.settings.goalPct||20;
-  const revMs = data.filter(d=>d.a.revenu>0);
-  const avgRev = revMs.length ? revMs.reduce((s,d)=>s+d.a.revenu,0)/revMs.length : 0;
+  /* revenu moyen = moyenne sur la fenêtre des moyennes (mois complets) ; repli : tous les mois avec revenu */
+  let revA = avgWindow().map(monthAgg).filter(a=>a.revenu>0);
+  if(!revA.length) revA = data.map(d=>d.a).filter(a=>a.revenu>0);
+  const avgRev = revA.length ? revA.reduce((s,a)=>s+a.revenu,0)/revA.length : 0;
   const goalEp = goalPct/100*avgRev;
 
-  const maxv = Math.max(goalEp, ...data.map(d=>d.a.epargne), 1);
+  fillPeriodSelects();
+  const view = periodList(months);
+  const vdata = data.filter(d=>view.indexOf(d.m)>=0);
+  const step = labelStep(vdata.length);
+  const maxv = Math.max(goalEp, ...vdata.map(d=>d.a.epargne), 1);
   const chart = $('h-chart');
-  chart.innerHTML = data.slice(-12).map(d=>{
+  chart.classList.toggle('dense', vdata.length>12);
+  chart.classList.toggle('xdense', vdata.length>26);
+  chart.innerHTML = vdata.map((d,i)=>{
     const h = Math.max(2, d.a.epargne/maxv*100);
     return '<div class="b" style="height:'+h+'%;--bc:var(--gold)" title="'+mlabel(d.m)+' : '+eur(d.a.epargne)+' épargnés">'+
       '<em>'+(d.a.epargne? (d.a.epargne>=1000?Math.round(d.a.epargne/100)/10+'k':Math.round(d.a.epargne)) : '')+'</em>'+
-      '<span>'+mlabel(d.m).slice(0,4)+' '+d.m.slice(2,4)+'</span></div>';
+      '<span>'+(i%step===0 ? mabr(d.m) : '')+'</span></div>';
   }).join('');
   if(goalEp>0){
     const gl = document.createElement('div');
@@ -1412,7 +1485,7 @@ function renderMensuel(){
     chart.appendChild(gl);
   }
 
-  $('h-table').innerHTML = data.slice().reverse().map(d=>{
+  $('h-table').innerHTML = vdata.slice().reverse().map(d=>{
     const a=d.a;
     const tCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
     return '<tr><td>'+mlabel(d.m)+'</td>'+
@@ -1425,8 +1498,8 @@ function renderMensuel(){
       '<td class="amount" style="color:'+tCol+'">'+(a.revenu>0?(a.taux*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%':'—')+'</td></tr>';
   }).join('');
 
-  // courbe du solde mensuel (12 derniers mois)
-  const d12 = data.slice(-12);
+  // courbe du solde mensuel (période choisie)
+  const d12 = vdata;
   const vals = d12.map(d=>d.a.revenu - d.a.totalDep);
   if(d12.length && hasData){
     const W=640,H=200,pl=34,pr=20,pt=18,pb=24;
@@ -1439,7 +1512,7 @@ function renderMensuel(){
       '<polyline points="'+pts+'" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>'+
       vals.map((v,i)=>'<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.5" fill="'+(v>=0?'var(--ok)':'var(--bad)')+'"/>'+
         '<text x="'+X(i)+'" y="'+(Y(v)+(v>=0?-9:16))+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(v>=0?'var(--ok)':'var(--bad)')+'">'+Math.round(v)+'</text>'+
-        '<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--dim)">'+mlabel(d12[i].m).slice(0,4)+'</text>').join('')+
+        '<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--dim)">'+(i%step===0 ? mabr(d12[i].m) : '')+'</text>').join('')+
       '</svg>';
   } else { $('h-solde').innerHTML = '<div class="empty">Pas encore de données.</div>'; }
 }
@@ -1582,7 +1655,7 @@ function renderRangs(){
   const target = targetEF();
   const ri = rankFor(cumul, target);
   $('ranks-cible').innerHTML = target>0
-    ? 'Cible fonds d\'urgence : <b style="color:var(--gold)">'+eur(target)+'</b> ('+(+st.settings.manualTarget>0?'cible manuelle':'auto : dépenses courantes moy. × '+st.settings.efMonths+' mois')+') · Coffre actuel : <b style="color:var(--acc)">'+eur(cumul)+'</b>'+(Math.abs(cumulOutsideEF())>=1?' <span class="dim">· hors fonds d\'urgence : '+eur(cumulOutsideEF())+'</span>':'')
+    ? 'Cible fonds d\'urgence : <b style="color:var(--gold)">'+eur(target)+'</b> ('+(+st.settings.manualTarget>0?'cible manuelle':'auto : dépenses courantes moy. × '+st.settings.efMonths+' mois, '+avgLabel())+') · Coffre actuel : <b style="color:var(--acc)">'+eur(cumul)+'</b>'+(Math.abs(cumulOutsideEF())>=1?' <span class="dim">· hors fonds d\'urgence : '+eur(cumulOutsideEF())+'</span>':'')
     : 'Cible indéfinie pour l\'instant. Saisis des dépenses ou fixe une cible manuelle dans Paramètres.';
   $('ranks-legend').innerHTML = RANKS.map((r,i)=>
     '<div class="rankcard'+(i===ri?' cur':'')+(r.l==='S'?' s':'')+'" style="--c:'+r.c+'">'+
@@ -1599,8 +1672,12 @@ function renderRangs(){
     return {m, ep:a.epargne, run};
   });
 
-  // courbe du coffre cumulé vs cible
-  const r12 = rows.slice(-12);
+  // courbe du coffre cumulé vs cible (période choisie ; le cumul reste calculé sur tout l'historique)
+  fillPeriodSelects();
+  const vview = periodList(months);
+  const vrows = rows.filter(r=>vview.indexOf(r.m)>=0);
+  const rstep = labelStep(vrows.length);
+  const r12 = vrows;
   if(r12.length && (r12.some(r=>r.run>0) || target>0)){
     const W=640,H=190,pl=34,pr=20,pt=16,pb=22;
     const vmax = Math.max(target>0?target*1.05:0, ...r12.map(r=>r.run), 10);
@@ -1613,13 +1690,13 @@ function renderRangs(){
       '<polyline points="'+pts+'" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linejoin="round"/>'+
       r12.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(r.run)+'" r="3.5" fill="var(--gold)"/>'+
         '<text x="'+X(i)+'" y="'+(Y(r.run)-8)+'" text-anchor="middle" font-size="10" font-weight="700" fill="var(--txt)">'+Math.round(r.run)+'</text>'+
-        '<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--dim)">'+mlabel(r.m).slice(0,4)+'</text>').join('')+
+        '<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--dim)">'+(i%rstep===0 ? mabr(r.m) : '')+'</text>').join('')+
       '</svg>';
   } else { $('r-chart').innerHTML=''; }
 
   $('r-prog').innerHTML = rows.length && rows.some(r=>r.run>0) ? '<div class="tbl-wrap"><table>'+
     '<thead><tr><th>Mois</th><th>Versé au coffre</th><th>Coffre cumulé</th><th>% de la cible</th><th>Rang</th></tr></thead><tbody>'+
-    rows.slice().reverse().map(r=>{
+    vrows.slice().reverse().map(r=>{
       const rk = RANKS[rankFor(r.run, target)];
       return '<tr><td>'+mlabel(r.m)+'</td>'+
         '<td class="amount" style="color:var(--gold)">'+eur(r.ep)+'</td>'+
@@ -1636,6 +1713,7 @@ function renderParams(){
   $('s-efmonths').value = st.settings.efMonths;
   $('s-target').value = st.settings.manualTarget||'';
   $('s-start').value = st.settings.startSavings||'';
+  $('s-avgwin').value = String(+st.settings.avgMonths>=0 ? +st.settings.avgMonths : 12);
   $('c-group').innerHTML = GROUPS.map(g=>'<option value="'+g.k+'">'+g.lab+'</option>').join('');
   $('c-sort').value = st.settings.catSort||'manual';
   $('c-freeze').style.display = (st.settings.catSort||'manual')==='manual' ? 'none' : 'inline-block';
@@ -1757,6 +1835,7 @@ $('s-save').onclick = ()=>{
   st.settings.efMonths = Math.max(1, parseInt($('s-efmonths').value,10)||4);
   st.settings.manualTarget = Math.max(0, parseFloat($('s-target').value)||0);
   st.settings.startSavings = Math.max(0, parseFloat($('s-start').value)||0);
+  st.settings.avgMonths = parseInt($('s-avgwin').value,10)||0;
   save(); sndTick(); toast('Réglages enregistrés. Le Système recalibre les rangs.');
   renderAll(); checkRankUp();
 };
@@ -1833,7 +1912,7 @@ function renderPlan(){
   }).join('');
 
   // fuites annualisées
-  const lk = leakRows(0);
+  const lk = leakRows(+st.settings.avgMonths||0);
   if(lk.rows.length){
     const moisObj = objEp>0 ? lk.total/objEp : 0;
     $('pl-leaks').innerHTML =
