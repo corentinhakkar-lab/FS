@@ -424,6 +424,7 @@ tbody tr:last-child td{border-bottom:none}
     <button data-s="previsions"><svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>Prévisions</button>
     <button data-s="plan"><svg viewBox="0 0 24 24"><polyline points="9 11 12 14 21 5"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11"/></svg>Plan</button>
     <button data-s="rangs"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v1.5a3.5 3.5 0 0 1-3.5 3.5M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10"/></svg>Rangs</button>
+    <button data-s="patrimoine"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg>Patrimoine</button>
     <button data-s="params"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.8M12 18.7v2.8M2.5 12h2.8M18.7 12h2.8M5.2 5.2l2 2M16.8 16.8l2 2M18.8 5.2l-2 2M7.2 16.8l-2 2"/></svg>Paramètres</button>
   </nav>
   <div class="side-foot">
@@ -540,10 +541,10 @@ tbody tr:last-child td{border-bottom:none}
   <div class="panel">
     <h3>Résumé par mois</h3>
     <div class="tbl-wrap"><table>
-      <thead><tr><th>Mois</th><th>Revenus</th><th>Dép. essentielles</th><th>Loisirs</th><th>Pro & div.</th><th>Épargné</th><th>Solde</th><th>Taux d'épargne</th></tr></thead>
+      <thead><tr><th>Mois</th><th>Revenus</th><th>Dép. essentielles</th><th>Loisirs</th><th>Pro & div.</th><th>Épargné</th><th>Solde</th><th>Taux versé</th><th>Capacité théorique</th></tr></thead>
       <tbody id="h-table"></tbody>
     </table></div>
-    <div class="dim" style="font-size:12px;margin-top:10px">Taux d'épargne réel = (épargne versée + solde restant) ÷ revenus du mois.</div>
+    <div class="dim" style="font-size:12px;margin-top:10px">Taux versé = épargne versée ÷ revenus. Capacité théorique = (épargne versée + solde restant) ÷ revenus = (revenus − dépenses courantes) ÷ revenus : elle suppose que tout le solde restant est de l'argent épargné.</div>
   </div>
 </section>
 
@@ -619,13 +620,54 @@ tbody tr:last-child td{border-bottom:none}
   </div>
 </section>
 
+<!-- ============ PATRIMOINE ============ -->
+<section class="screen" id="screen-patrimoine">
+  <div class="panel" style="margin-bottom:16px">
+    <h3>Patrimoine net</h3>
+    <div class="stat-grid" id="pt-kpis"></div>
+    <div class="dim" style="font-size:12.5px;margin-top:10px">Trésorerie = comptes courants. Épargne = livrets + placements. Patrimoine net = tous les actifs − dettes. Ces montants sont saisis à la main : ils ne sont pas liés au « coffre » (qui se calcule depuis ton journal).</div>
+  </div>
+  <div class="row">
+    <div class="panel" style="flex:1.2;min-width:320px">
+      <h3>Actifs</h3>
+      <div class="toolbar" style="margin-bottom:10px">
+        <input id="pa-name" placeholder="Nom (ex. Livret A)" style="flex:1;min-width:140px">
+        <select id="pa-type"></select>
+        <input id="pa-val" type="number" step="0.01" placeholder="Valeur €" style="width:110px">
+        <button class="btn sm" onclick="patAddAsset()">+ Ajouter</button>
+      </div>
+      <div id="pt-assets"></div>
+    </div>
+    <div class="panel" style="flex:1;min-width:320px">
+      <h3>Répartition des actifs</h3>
+      <div id="pt-rep"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Dettes</h3>
+    <div class="toolbar" style="margin-bottom:10px">
+      <input id="pd-name" placeholder="Nom (ex. Crédit auto)" style="flex:1;min-width:140px">
+      <input id="pd-cap" type="number" step="0.01" min="0" placeholder="Capital restant €" style="width:140px">
+      <input id="pd-mens" type="number" step="0.01" min="0" placeholder="Mensualité €" style="width:120px">
+      <input id="pd-end" type="month" title="Échéance" style="width:150px">
+      <button class="btn sm" onclick="patAddDebt()">+ Ajouter</button>
+    </div>
+    <div id="pt-debts"></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Historique du patrimoine net</h3>
+    <div class="dim" style="font-size:12.5px;margin-bottom:10px">Un relevé par mois, mis à jour à chaque modification de tes actifs ou dettes.</div>
+    <div id="pt-hist"></div>
+  </div>
+</section>
+
 <!-- ============ PARAMÈTRES ============ -->
 <section class="screen" id="screen-params">
   <div class="row">
     <div class="panel" style="flex:1;min-width:320px">
       <h3>Réglages du Système</h3>
       <div class="fgrid">
-        <label class="fld">Objectif taux d'épargne (%)<input id="s-goalpct" type="number" min="0" max="100" step="0.5"></label>
+        <label class="fld">Objectif taux d'épargne (%) — versée et capacité<input id="s-goalpct" type="number" min="0" max="100" step="0.5"></label>
         <label class="fld">Fonds d'urgence (mois de dépenses)<input id="s-efmonths" type="number" min="1" max="24" step="1"></label>
         <label class="fld">Cible fonds d'urgence manuelle (€)<input id="s-target" type="number" min="0" step="50" placeholder="0 = calcul auto"></label>
         <label class="fld">Épargne déjà constituée (€)<input id="s-start" type="number" min="0" step="10" placeholder="capital de départ du coffre"></label>
@@ -860,6 +902,12 @@ function sanitize(s){
   s.plan = Object.assign({matelas:0, matelasCible:500, todos:{}}, s.plan||{});
   if(!Array.isArray(s.plan.items)) s.plan.items = defaultPlanItems(s.plan.todos);
   s.plan.items = s.plan.items.filter(i=>i && i.id && i.t);
+  s.patrimoine = Object.assign({assets:[], debts:[], hist:{}}, s.patrimoine||{});
+  if(!Array.isArray(s.patrimoine.assets)) s.patrimoine.assets = [];
+  if(!Array.isArray(s.patrimoine.debts)) s.patrimoine.debts = [];
+  if(!s.patrimoine.hist || typeof s.patrimoine.hist!=='object') s.patrimoine.hist = {};
+  s.patrimoine.assets = s.patrimoine.assets.filter(x=>x && x.id);
+  s.patrimoine.debts = s.patrimoine.debts.filter(x=>x && x.id);
   s.wins = s.wins && typeof s.wins==='object' ? s.wins : {};
   if(!Object.keys(s.wins).length) seedWins(s);
   seedEf(s);
@@ -910,6 +958,7 @@ function load(){
     settings: {goalPct:20, efMonths:4, manualTarget:0, startSavings:0},
     sound:true,
     meta:{rank:0},
+    patrimoine:{assets:[], debts:[], hist:{}},
     plan:{matelas:0, matelasCible:500, todos:{}, items: defaultPlanItems(null)}
   };
 }
@@ -995,12 +1044,21 @@ $('cf-bg').addEventListener('click', e=>{ if(e.target===$('cf-bg')) cfDone(false
 function monthAgg(mk){
   if(aggCache[mk]) return aggCache[mk];
   const a = {revenu:0, essentiel:0, loisir:0, pro:0, epargne:0};
-  st.tx.forEach(t=>{ if(mkey(t.date)===mk) a[groupOfTx(t)] += (+t.amount||0); });
+  let epargneEF = 0, nbTx = 0;
+  st.tx.forEach(t=>{
+    if(mkey(t.date)!==mk) return;
+    const g = groupOfTx(t), v = (+t.amount||0);
+    a[g] += v; nbTx++;
+    if(g==='epargne' && efOf(t.cat)) epargneEF += v;   /* même règle que cumulSavings() */
+  });
   const depCour = a.essentiel + a.loisir + a.pro;
   const totalDep = depCour + a.epargne;
   const solde = a.revenu - totalDep;
+  /* taux = CAPACITÉ d'épargne théorique : (épargne + solde) / revenus = (revenus − dépenses courantes) / revenus.
+     tauxVerse = épargne réellement versée / revenus. */
   const taux = a.revenu>0 ? (a.epargne + solde)/a.revenu : 0;
-  return aggCache[mk] = {...a, depCour, totalDep, solde, taux};
+  const tauxVerse = a.revenu>0 ? a.epargne/a.revenu : 0;
+  return aggCache[mk] = {...a, depCour, totalDep, solde, taux, tauxVerse, epargneEF, nbTx};
 }
 function allMonths(){
   const set = new Set();
@@ -1197,7 +1255,9 @@ function renderDash(){
 
   // KPIs
   const goalPct = +st.settings.goalPct||20;
-  const tauxCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--mut)';
+  const tauxCol = a.revenu>0 ? (a.tauxVerse*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--mut)';
+  const capCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--mut)';
+  const fmtPct = x => (x*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%';
   const now = new Date();
   const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
   const left = lastDay - now.getDate();
@@ -1206,20 +1266,21 @@ function renderDash(){
     {v: eur(a.depCour), c:'Dépenses courantes', col:'var(--acc)'},
     {v: eur(a.epargne), c:'Épargné ce mois', col:'var(--gold)'},
     {v: eur(a.solde), c:'Solde du mois', col: a.solde>=0?'var(--ok)':'var(--bad)'},
-    {v: a.revenu>0 ? (a.taux*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%' : '—', c:'Taux d\'épargne (obj. '+goalPct+'%)', col:tauxCol},
+    {v: a.revenu>0 ? fmtPct(a.tauxVerse) : '—', c:'Taux d\'épargne versée (obj. '+goalPct+'%)', col:tauxCol},
+    {v: a.revenu>0 ? fmtPct(a.taux) : '—', c:'Capacité d\'épargne théorique', col:capCol},
     {v: target>0 ? Math.min(999,Math.round(cumul/target*100))+'%' : '—', c:'Fonds d\'urgence', col:'var(--acc2)'},
     {v: left+' j', c:'Jours restants', col:'var(--mut)'}
   ];
   $('d-kpis').innerHTML = kpis.map(k=>'<div class="stat"><div class="v" style="color:'+k.col+'">'+k.v+'</div><div class="c">'+k.c+'</div></div>').join('');
 
   // anneaux de performance
-  const tauxPct = a.revenu>0 ? a.taux*100 : 0;
+  const tauxPct = a.revenu>0 ? a.tauxVerse*100 : 0;
   const efPct = target>0 ? cumul/target*100 : 0;
   const budgetPct = a.revenu>0 ? a.depCour/a.revenu*100 : 0;
   const ws = monthWinSplit(cm);
   const winPct = ws.total>0 ? ws.g/ws.total*100 : 0;
   const rings = [
-    {p:Math.max(0,Math.min(100,tauxPct)), v:a.revenu>0?Math.round(tauxPct)+'%':'—', c:tauxPct>=goalPct?'var(--teal)':'var(--pink)', l:'Taux d\'épargne<br><span class="dim">objectif '+goalPct+' %</span>'},
+    {p:Math.max(0,Math.min(100,tauxPct)), v:a.revenu>0?Math.round(tauxPct)+'%':'—', c:tauxPct>=goalPct?'var(--teal)':'var(--pink)', l:'Épargne versée<br><span class="dim">objectif '+goalPct+' %</span>'},
     {p:Math.max(0,Math.min(100,efPct)), v:target>0?Math.round(efPct)+'%':'—', c:'var(--cyan)', l:'Fonds d\'urgence<br><span class="dim">'+(target>0?eur(cumul)+' / '+eur(target):'cible à définir')+'</span>'},
     {p:Math.max(0,Math.min(100,budgetPct)), v:a.revenu>0?Math.round(budgetPct)+'%':'—', c:budgetPct>85?'var(--pink)':(budgetPct>70?'var(--warn)':'var(--violet)'), l:'Revenu consommé<br><span class="dim">'+eur(a.depCour)+' de dépenses</span>'},
     {p:Math.max(0,Math.min(100,winPct)), v:ws.total>0?Math.round(winPct)+'%':'—', c:winPct>=50?'var(--teal)':(winPct>=25?'var(--warn)':'var(--pink)'), l:'Dépenses gagnantes<br><span class="dim">'+(ws.total>0?eur(ws.g)+' construits · '+eur(ws.p)+' perdus':'à classer dans Paramètres')+'</span>'}
@@ -1254,8 +1315,8 @@ function renderDash(){
   const goals = [];
   const tPct = a.revenu>0 ? a.taux*100 : 0;
   goals.push({
-    t:'Tenir le taux d\'épargne ≥ '+goalPct+'%',
-    sub: a.revenu>0 ? 'Taux réel : '+tPct.toLocaleString('fr-FR',{maximumFractionDigits:1})+'%' : 'Saisis tes revenus du mois pour activer cette quête.',
+    t:'Garder une capacité d\'épargne ≥ '+goalPct+'%',
+    sub: a.revenu>0 ? 'Capacité théorique : '+tPct.toLocaleString('fr-FR',{maximumFractionDigits:1})+'% · versée : '+fmtPct(a.tauxVerse) : 'Saisis tes revenus du mois pour activer cette quête.',
     pct: Math.min(100, goalPct>0 ? tPct/goalPct*100 : 0),
     c: tPct>=goalPct?'var(--ok)':'var(--warn)', ico:'◎', done: a.revenu>0 && tPct>=goalPct
   });
@@ -1487,7 +1548,8 @@ function renderMensuel(){
 
   $('h-table').innerHTML = vdata.slice().reverse().map(d=>{
     const a=d.a;
-    const tCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
+    const tCol = a.revenu>0 ? (a.tauxVerse*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
+    const cCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
     return '<tr><td>'+mlabel(d.m)+'</td>'+
       '<td class="amount" style="color:var(--ok)">'+eur(a.revenu)+'</td>'+
       '<td class="amount">'+eur(a.essentiel)+'</td>'+
@@ -1495,7 +1557,8 @@ function renderMensuel(){
       '<td class="amount">'+eur(a.pro)+'</td>'+
       '<td class="amount" style="color:var(--gold)">'+eur(a.epargne)+'</td>'+
       '<td class="amount" style="color:'+(a.solde>=0?'var(--ok)':'var(--bad)')+'">'+eur(a.solde)+'</td>'+
-      '<td class="amount" style="color:'+tCol+'">'+(a.revenu>0?(a.taux*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%':'—')+'</td></tr>';
+      '<td class="amount" style="color:'+tCol+'">'+(a.revenu>0?(a.tauxVerse*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%':'—')+'</td>'+
+      '<td class="amount" style="color:'+cCol+'">'+(a.revenu>0?(a.taux*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+'%':'—')+'</td></tr>';
   }).join('');
 
   // courbe du solde mensuel (période choisie)
@@ -1554,6 +1617,26 @@ function completeMonths(){
   const cm = mkey(new Date());
   return [...set].filter(m=>m<cm).sort();
 }
+/* fiabilité : un mois est « renseigné » s'il a des revenus, des dépenses courantes et au moins 5 opérations (repère indicatif) */
+function monthQuality(m){
+  const a = monthAgg(m), issues = [];
+  if(!(a.revenu>0)) issues.push('aucun revenu');
+  if(!(a.depCour>0)) issues.push('aucune dépense courante');
+  else if(a.nbTx<5) issues.push('seulement '+a.nbTx+' opération'+(a.nbTx>1?'s':''));
+  return {m, ok:issues.length===0, issues};
+}
+function reliability(win){
+  const q = win.map(monthQuality), okN = q.filter(x=>x.ok).length;
+  const lvl = okN>=6 ? {lab:'Bonne', c:'var(--ok)'} : (okN>=3 ? {lab:'Moyenne', c:'var(--warn)'} : {lab:'Faible', c:'var(--bad)'});
+  return {q, okN, total:win.length, lvl, bad:q.filter(x=>!x.ok)};
+}
+function relBadge(win){
+  const r = reliability(win);
+  if(!r.total) return '';
+  let h = ' <span class="tag" style="background:'+r.lvl.c+'22;color:'+r.lvl.c+';border:1px solid '+r.lvl.c+'66" title="Repères indicatifs : ≥ 6 mois renseignés = bonne, 3 à 5 = moyenne, < 3 = faible">Fiabilité '+r.lvl.lab.toLowerCase()+' · '+r.okN+'/'+r.total+' mois renseignés</span>';
+  if(r.bad.length) h += '<div class="dim" style="font-size:12px;margin-top:6px">Mois à vérifier : '+r.bad.map(x=>mlabel(x.m)+' ('+x.issues.join(', ')+')').join(' · ')+'</div>';
+  return h;
+}
 function nextMonthKey(){
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()+1);
   return d.getFullYear()+'-'+pad(d.getMonth()+1);
@@ -1579,7 +1662,7 @@ function renderPrevisions(){
   $('p-empty').style.display='none';
 
   const nb = win.length;
-  $('p-info').innerHTML = 'Moyenne calculée sur <b style="color:var(--txt)">'+nb+' mois complet'+(nb>1?'s':'')+'</b> ('+mlabel(win[0])+(nb>1?' → '+mlabel(win[nb-1]):'')+'). Le mois en cours ('+mlabel(cm)+') est exclu du calcul et comparé au budget prévu.';
+  $('p-info').innerHTML = 'Moyenne calculée sur <b style="color:var(--txt)">'+nb+' mois complet'+(nb>1?'s':'')+'</b> ('+mlabel(win[0])+(nb>1?' → '+mlabel(win[nb-1]):'')+'). Le mois en cours ('+mlabel(cm)+') est exclu du calcul et comparé au budget prévu.'+relBadge(win);
 
   // moyennes par groupe
   const ag = {revenu:0,essentiel:0,loisir:0,pro:0,epargne:0};
@@ -1657,6 +1740,7 @@ function renderRangs(){
   $('ranks-cible').innerHTML = target>0
     ? 'Cible fonds d\'urgence : <b style="color:var(--gold)">'+eur(target)+'</b> ('+(+st.settings.manualTarget>0?'cible manuelle':'auto : dépenses courantes moy. × '+st.settings.efMonths+' mois, '+avgLabel())+') · Coffre actuel : <b style="color:var(--acc)">'+eur(cumul)+'</b>'+(Math.abs(cumulOutsideEF())>=1?' <span class="dim">· hors fonds d\'urgence : '+eur(cumulOutsideEF())+'</span>':'')
     : 'Cible indéfinie pour l\'instant. Saisis des dépenses ou fixe une cible manuelle dans Paramètres.';
+  if(target>0 && !(+st.settings.manualTarget>0)) $('ranks-cible').innerHTML += relBadge(avgWindow());
   $('ranks-legend').innerHTML = RANKS.map((r,i)=>
     '<div class="rankcard'+(i===ri?' cur':'')+(r.l==='S'?' s':'')+'" style="--c:'+r.c+'">'+
     '<div class="rbadge">'+r.l+'</div><div class="rinfo"><div class="rlabel2">'+r.name.toUpperCase()+'</div><div class="rdesc2">'+r.desc+'</div></div>'+
@@ -1668,8 +1752,8 @@ function renderRangs(){
   let run = +st.settings.startSavings||0;
   const rows = months.map(m=>{
     const a = monthAgg(m);
-    run += a.epargne;
-    return {m, ep:a.epargne, run};
+    run += a.epargneEF;   /* uniquement les catégories « fonds d'urgence » : identique à cumulSavings() */
+    return {m, ep:a.epargneEF, run};
   });
 
   // courbe du coffre cumulé vs cible (période choisie ; le cumul reste calculé sur tout l'historique)
@@ -1705,6 +1789,103 @@ function renderRangs(){
         '<td><span class="tag" style="background:'+rk.c+'22;color:'+rk.c+';border:1px solid '+rk.c+'66">'+rk.l+' — '+rk.title+'</span></td></tr>';
     }).join('')+'</tbody></table></div>'
     : '<div class="empty">Le coffre est vide. Premier versement = première porte de donjon.</div>';
+}
+
+
+/* ================= PATRIMOINE NET ================= */
+const PAT_TYPES = [
+  {k:'tresorerie', lab:'Trésorerie (comptes)', c:'var(--cyan)'},
+  {k:'epargne',    lab:'Épargne (livrets)',    c:'var(--gold)'},
+  {k:'placement',  lab:'Placements',           c:'var(--violet)'},
+  {k:'immobilier', lab:'Immobilier',           c:'var(--teal)'},
+  {k:'autre',      lab:'Autres',               c:'var(--mut)'}
+];
+function patTotals(){
+  const p = st.patrimoine, by = {};
+  PAT_TYPES.forEach(x=>by[x.k]=0);
+  p.assets.forEach(x=>{ by[by[x.type]===undefined?'autre':x.type] += (+x.value||0); });
+  const actifs = PAT_TYPES.reduce((s,x)=>s+by[x.k],0);
+  const dettes = p.debts.reduce((s,d)=>s+(+d.capital||0),0);
+  const mens = p.debts.reduce((s,d)=>s+(+d.monthly||0),0);
+  return {by, tresorerie:by.tresorerie, epargne:by.epargne+by.placement, actifs, dettes, mens, net:actifs-dettes};
+}
+function patSnapshot(){
+  const T = patTotals();
+  st.patrimoine.hist[mkey(new Date())] = {net:Math.round(T.net*100)/100, actifs:Math.round(T.actifs*100)/100, dettes:Math.round(T.dettes*100)/100, date:todayISO()};
+}
+function patCommit(){ patSnapshot(); save(); dirtyScreens.patrimoine = true; renderPatrimoine(); sndTick(); }
+function patAddAsset(){
+  const name = $('pa-name').value.trim(), val = parseFloat($('pa-val').value);
+  if(!name || isNaN(val)){ toast('Renseigne un nom et une valeur.'); return; }
+  st.patrimoine.assets.push({id:uid()+Math.random().toString(36).slice(2,5), name, type:$('pa-type').value, value:val});
+  $('pa-name').value=''; $('pa-val').value=''; patCommit();
+}
+function patAddDebt(){
+  const name = $('pd-name').value.trim(), cap = parseFloat($('pd-cap').value);
+  if(!name || isNaN(cap) || cap<0){ toast('Renseigne un nom et un capital restant.'); return; }
+  st.patrimoine.debts.push({id:uid()+Math.random().toString(36).slice(2,5), name, capital:cap, monthly:Math.max(0,parseFloat($('pd-mens').value)||0), end:$('pd-end').value||''});
+  ['pd-name','pd-cap','pd-mens','pd-end'].forEach(i=>$(i).value=''); patCommit();
+}
+function patSet(kind, id, field, val){
+  const arr = kind==='a' ? st.patrimoine.assets : st.patrimoine.debts;
+  const it = arr.find(x=>x.id===id); if(!it) return;
+  if(field==='name' || field==='type' || field==='end') it[field] = String(val);
+  else it[field] = Math.max(kind==='d'?0:-1e12, parseFloat(val)||0);
+  patCommit();
+}
+async function patDel(kind, id){
+  if(!(await sysConfirm('Supprimer cette ligne ?'))) return;
+  const p = st.patrimoine;
+  if(kind==='a') p.assets = p.assets.filter(x=>x.id!==id); else p.debts = p.debts.filter(x=>x.id!==id);
+  patCommit();
+}
+function monthsLeft(end){
+  if(!end) return null;
+  const [y,m] = end.split('-').map(Number), n = new Date();
+  return Math.max(0, (y-n.getFullYear())*12 + (m-1-n.getMonth()));
+}
+function renderPatrimoine(){
+  const p = st.patrimoine, T = patTotals();
+  $('pa-type').innerHTML = PAT_TYPES.map(x=>'<option value="'+x.k+'">'+x.lab+'</option>').join('');
+  const kp = [
+    {v:eur(T.tresorerie), c:'Trésorerie', col:'var(--cyan)'},
+    {v:eur(T.epargne), c:'Épargne & placements', col:'var(--gold)'},
+    {v:eur(T.actifs), c:'Actifs totaux', col:'var(--ok)'},
+    {v:eur(T.dettes), c:'Dettes (capital restant)', col:T.dettes>0?'var(--bad)':'var(--mut)'},
+    {v:eur(T.net), c:'Patrimoine net', col:T.net>=0?'var(--teal)':'var(--bad)'}
+  ];
+  $('pt-kpis').innerHTML = kp.map(k=>'<div class="stat"><div class="v" style="color:'+k.col+'">'+k.v+'</div><div class="c">'+k.c+'</div></div>').join('');
+
+  $('pt-assets').innerHTML = p.assets.length ? '<div class="tbl-wrap"><table><thead><tr><th>Nom</th><th>Type</th><th style="text-align:right">Valeur (€)</th><th></th></tr></thead><tbody>'+
+    p.assets.map(x=>'<tr><td><input value="'+esc(x.name)+'" onchange="patSet(\'a\',\''+x.id+'\',\'name\',this.value)" style="width:100%;min-width:110px"></td>'+
+      '<td><select onchange="patSet(\'a\',\''+x.id+'\',\'type\',this.value)">'+PAT_TYPES.map(t2=>'<option value="'+t2.k+'"'+(t2.k===x.type?' selected':'')+'>'+t2.lab+'</option>').join('')+'</select></td>'+
+      '<td style="text-align:right"><input type="number" step="0.01" value="'+(+x.value||0)+'" onchange="patSet(\'a\',\''+x.id+'\',\'value\',this.value)" style="width:110px;text-align:right"></td>'+
+      '<td><button class="btn ghost sm" onclick="patDel(\'a\',\''+x.id+'\')" title="Supprimer">✕</button></td></tr>').join('')+
+    '</tbody></table></div>' : '<div class="empty">Aucun actif. Ajoute tes comptes, livrets, placements…</div>';
+
+  $('pt-rep').innerHTML = T.actifs>0 ? PAT_TYPES.filter(x=>T.by[x.k]!==0).map(x=>{
+    const pc = T.by[x.k]/T.actifs*100;
+    return '<div class="repline"><div class="rt"><b style="color:'+x.c+'">'+x.lab+'</b><span><span class="amount">'+eur(T.by[x.k])+'</span> <span class="pc dim">'+pc.toLocaleString('fr-FR',{maximumFractionDigits:1})+'%</span></span></div>'+
+      '<div class="obar" style="--oc:'+x.c+'"><i style="width:'+Math.max(0,Math.min(100,pc))+'%"></i></div></div>';
+  }).join('') : '<div class="empty">Rien à répartir pour l\'instant.</div>';
+
+  $('pt-debts').innerHTML = p.debts.length ? '<div class="tbl-wrap"><table><thead><tr><th>Nom</th><th style="text-align:right">Capital restant (€)</th><th style="text-align:right">Mensualité (€)</th><th>Échéance</th><th>Restant</th><th></th></tr></thead><tbody>'+
+    p.debts.map(d=>{
+      const ml = monthsLeft(d.end);
+      return '<tr><td><input value="'+esc(d.name)+'" onchange="patSet(\'d\',\''+d.id+'\',\'name\',this.value)" style="width:100%;min-width:110px"></td>'+
+      '<td style="text-align:right"><input type="number" step="0.01" min="0" value="'+(+d.capital||0)+'" onchange="patSet(\'d\',\''+d.id+'\',\'capital\',this.value)" style="width:120px;text-align:right"></td>'+
+      '<td style="text-align:right"><input type="number" step="0.01" min="0" value="'+(+d.monthly||0)+'" onchange="patSet(\'d\',\''+d.id+'\',\'monthly\',this.value)" style="width:100px;text-align:right"></td>'+
+      '<td><input type="month" value="'+esc(d.end||'')+'" onchange="patSet(\'d\',\''+d.id+'\',\'end\',this.value)"></td>'+
+      '<td class="dim">'+(ml===null?'—':(ml===0?'échéance atteinte':ml+' mois'))+'</td>'+
+      '<td><button class="btn ghost sm" onclick="patDel(\'d\',\''+d.id+'\')" title="Supprimer">✕</button></td></tr>';
+    }).join('')+'</tbody></table></div>'+
+    '<div class="dim" style="font-size:12.5px;margin-top:8px">Mensualités cumulées : <b style="color:var(--txt)">'+eur(T.mens)+'</b> / mois.</div>'
+    : '<div class="empty">Aucune dette enregistrée.</div>';
+
+  const hk = Object.keys(p.hist).sort().slice(-12).reverse();
+  $('pt-hist').innerHTML = hk.length ? '<div class="tbl-wrap"><table><thead><tr><th>Mois</th><th style="text-align:right">Actifs</th><th style="text-align:right">Dettes</th><th style="text-align:right">Patrimoine net</th></tr></thead><tbody>'+
+    hk.map(k=>{ const h=p.hist[k]; return '<tr><td>'+mlabel(k)+'</td><td class="amount" style="text-align:right">'+eur(h.actifs)+'</td><td class="amount" style="text-align:right">'+eur(h.dettes)+'</td><td class="amount" style="text-align:right;color:'+(h.net>=0?'var(--teal)':'var(--bad)')+'">'+eur(h.net)+'</td></tr>'; }).join('')+
+    '</tbody></table></div>' : '<div class="empty">Pas encore de relevé : il s\'enregistre dès que tu ajoutes ou modifies un actif ou une dette.</div>';
 }
 
 /* ================= RENDER : PARAMÈTRES ================= */
@@ -1989,6 +2170,7 @@ const RENDERERS = {
   previsions: renderPrevisions,
   plan: renderPlan,
   rangs: renderRangs,
+  patrimoine: renderPatrimoine,
   params: renderParams
 };
 let curScreen = 'dashboard';
@@ -2152,6 +2334,7 @@ const SCREEN_SUB = {
   previsions:'Budget du mois prochain',
   plan:'Objectifs et actions',
   rangs:'Progression du coffre',
+  patrimoine:'Actifs, dettes et patrimoine net',
   params:'Réglages et données'
 };
 function setTopTitle(k, label){
