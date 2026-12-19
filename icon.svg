@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="or" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6DC8E"/><stop offset=".45" stop-color="#D4A24A"/><stop offset="1" stop-color="#8A5E22"/>
+    </linearGradient>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#221B15"/><stop offset="1" stop-color="#0E0C0A"/>
+    </linearGradient>
+    <radialGradient id="lueur" cx=".18" cy=".95" r=".75">
+      <stop offset="0" stop-color="#C8743C" stop-opacity=".55"/><stop offset="1" stop-color="#C8743C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tuile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A221B"/><stop offset="1" stop-color="#1A1511"/>
+    </linearGradient>
+    <linearGradient id="barre" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2E6D8" stop-opacity=".34"/><stop offset="1" stop-color="#F2E6D8" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="cuivre" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#E0884A"/><stop offset="1" stop-color="#F7C873"/>
+    </linearGradient>
+    <filter id="halo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <!-- cadre doré (iOS arrondit lui-même les coins) -->
+  <rect width="1024" height="1024" fill="url(#or)"/>
+  <rect x="18" y="18" width="988" height="988" rx="210" fill="none" stroke="#FFF3CF" stroke-opacity=".35" stroke-width="6"/>
+  <!-- panneau sombre -->
+  <rect x="78" y="78" width="868" height="868" rx="168" fill="url(#fond)"/>
+  <rect x="78" y="78" width="868" height="868" rx="168" fill="url(#lueur)"/>
+  <rect x="80" y="80" width="864" height="864" rx="166" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="4"/>
+  <!-- tuile jauge -->
+  <rect x="140" y="140" width="352" height="262" rx="56" fill="url(#tuile)" stroke="#FFFFFF" stroke-opacity=".06" stroke-width="3"/>
+  <path d="M226 342 A90 90 0 1 1 406 342" fill="none" stroke="#3A3029" stroke-width="26" stroke-linecap="round"/>
+  <path d="M226 342 A90 90 0 0 1 380 222" fill="none" stroke="url(#cuivre)" stroke-width="26" stroke-linecap="round"/>
+  <line x1="316" y1="300" x2="366" y2="250" stroke="#F7C873" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="316" cy="300" r="20" fill="#F7C873"/>
+  <!-- tuile euro -->
+  <rect x="532" y="140" width="352" height="262" rx="56" fill="url(#tuile)" stroke="#FFFFFF" stroke-opacity=".06" stroke-width="3"/>
+  <g fill="none" stroke="#E9B65E" stroke-width="26" stroke-linecap="round">
+    <path d="M788 206 A84 84 0 1 0 788 336"/>
+    <line x1="606" y1="246" x2="724" y2="246"/><line x1="606" y1="296" x2="710" y2="296"/>
+  </g>
+  <!-- grande tuile : barres + courbe montante + flèche -->
+  <rect x="140" y="442" width="744" height="442" rx="64" fill="url(#tuile)" stroke="#FFFFFF" stroke-opacity=".06" stroke-width="3"/>
+  <rect x="226" y="680" width="112" height="160" rx="22" fill="url(#barre)"/>
+  <rect x="396" y="600" width="112" height="240" rx="22" fill="url(#barre)"/>
+  <rect x="566" y="510" width="112" height="330" rx="22" fill="url(#barre)"/>
+  <polyline points="196,780 366,700 470,742 700,580" fill="none" stroke="#E0884A" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" opacity=".7" filter="url(#halo)"/>
+  <polyline points="196,780 366,700 470,742 700,580" fill="none" stroke="url(#cuivre)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M812 494 L660 520 L770 632 Z" fill="#F7C873" stroke="#F7C873" stroke-width="14" stroke-linejoin="round"/>
+</svg>

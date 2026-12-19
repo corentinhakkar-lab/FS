@@ -8,7 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%232DD4F5'/><stop offset='1' stop-color='%237C6CF6'/></linearGradient></defs><rect x='4' y='4' width='24' height='24' rx='8' fill='url(%23g)'/></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJvIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjZEQzhFIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOUE2QTI4Ii8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImMiIHgxPSIwIiB5MT0iMSIgeDI9IjEiIHkyPSIwIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNFMDg4NEEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGN0M4NzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNvKSIvPjxyZWN0IHg9IjUiIHk9IjUiIHdpZHRoPSI1NCIgaGVpZ2h0PSI1NCIgcng9IjEwIiBmaWxsPSIjMTcxMzBGIi8+PHJlY3QgeD0iMTQiIHk9IjM2IiB3aWR0aD0iOCIgaGVpZ2h0PSIxNSIgcng9IjIiIGZpbGw9IiNGMkU2RDgiIGZpbGwtb3BhY2l0eT0iLjI1Ii8+PHJlY3QgeD0iMjgiIHk9IjI5IiB3aWR0aD0iOCIgaGVpZ2h0PSIyMiIgcng9IjIiIGZpbGw9IiNGMkU2RDgiIGZpbGwtb3BhY2l0eT0iLjI1Ii8+PHJlY3QgeD0iNDIiIHk9IjIxIiB3aWR0aD0iOCIgaGVpZ2h0PSIzMCIgcng9IjIiIGZpbGw9IiNGMkU2RDgiIGZpbGwtb3BhY2l0eT0iLjI1Ii8+PHBvbHlsaW5lIHBvaW50cz0iMTIsNDQgMjUsMzcgMzMsNDAgNDYsMjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNjKSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTMgMjAgTDQxIDIzIEw1MCAzMiBaIiBmaWxsPSIjRjdDODczIi8+PC9zdmc+">
+<!-- icône d'écran d'accueil iPhone : fichier PNG 180×180 placé à côté de index.html (iOS ne lit pas le SVG ici) -->
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>SYSTÈME — Suivi Financier · Corentin</title>
 <meta name="claude:search" content="Application de suivi de budget personnel au thème sombre, façon jeu vidéo à rangs. On y saisit revenus, dépenses et versements d'épargne, puis on suit le solde du mois, un fonds d'urgence, des prévisions, un plan d'action et le patrimoine net. Aussi appelé tracker de finances, gestionnaire de budget ou carnet de comptes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,8 +53,8 @@ a{color:var(--acc)} h1,h2,h3{margin:0 0 .4em}
   padding:calc(20px + env(safe-area-inset-top)) 14px 20px calc(14px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto}
 .brand{display:flex;align-items:center;gap:11px;padding:0 8px 18px}
 .brand .gem{width:40px;height:40px;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:800;border-radius:12px;
-  background:linear-gradient(145deg,var(--cyan),var(--violet));box-shadow:0 8px 22px -8px rgba(45,212,245,.7)}
-.brand .gem span{font-family:var(--fhead)}
+  box-shadow:0 8px 22px -8px rgba(224,136,74,.75);flex-shrink:0}
+.brand .gem svg{width:100%;height:100%;display:block}
 .brand .bt{font-family:var(--fhead);font-weight:800;letter-spacing:.2px;font-size:15.5px;color:var(--txt)}
 .brand small{display:block;font-size:9px;letter-spacing:1.6px;color:var(--dim);font-weight:600;text-transform:uppercase;margin-top:3px}
 .online{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px rgba(32,217,166,.9);margin-right:5px;animation:blink 2.6s infinite}
@@ -449,7 +451,7 @@ th,td.amount{white-space:nowrap}
 <div class="app">
 <aside class="sidebar">
   <div class="brand">
-    <div class="gem"><span>₣</span></div>
+    <div class="gem"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="gemO" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6DC8E"/><stop offset="1" stop-color="#9A6A28"/></linearGradient><linearGradient id="gemC" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#E0884A"/><stop offset="1" stop-color="#F7C873"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#gemO)"/><rect x="5" y="5" width="54" height="54" rx="10" fill="#17130F"/><rect x="14" y="36" width="8" height="15" rx="2" fill="#F2E6D8" fill-opacity=".25"/><rect x="28" y="29" width="8" height="22" rx="2" fill="#F2E6D8" fill-opacity=".25"/><rect x="42" y="21" width="8" height="30" rx="2" fill="#F2E6D8" fill-opacity=".25"/><polyline points="12,44 25,37 33,40 46,28" fill="none" stroke="url(#gemC)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M53 20 L41 23 L50 32 Z" fill="#F7C873"/></svg></div>
     <div><div class="bt">Suivi Financier</div><small><span class="online"></span>Coffre · Corentin</small></div>
   </div>
   <nav id="nav">
