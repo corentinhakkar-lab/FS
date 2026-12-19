@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%232DD4F5'/><stop offset='1' stop-color='%237C6CF6'/></linearGradient></defs><rect x='4' y='4' width='24' height='24' rx='8' fill='url(%23g)'/></svg>">
 <title>SYSTÈME — Suivi Financier · Corentin</title>
+<meta name="claude:search" content="Application de suivi de budget personnel au thème sombre, façon jeu vidéo à rangs. On y saisit revenus, dépenses et versements d'épargne, puis on suit le solde du mois, un fonds d'urgence, des prévisions, un plan d'action et le patrimoine net. Aussi appelé tracker de finances, gestionnaire de budget ou carnet de comptes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- polices chargées sans bloquer l'affichage (repli système en attendant) -->
@@ -427,6 +428,18 @@ body:has(.modal-bg.show),body:has(.lvlup.show){overflow:hidden}
 .fc-bar{height:5px;background:rgba(15,11,7,.5);border:1px solid rgba(255,255,255,.06);overflow:hidden;margin-top:7px;border-radius:999px}
 .fc-bar>i{display:block;height:100%;border-radius:999px}
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+th,td.amount{white-space:nowrap}
+.mcol{white-space:nowrap}.mcol .sm{display:none}
+@media(max-width:600px){
+  /* tableaux compacts sur téléphone + colonne « Mois » figée pendant le défilement horizontal */
+  .tbl-wrap table{font-size:13px}
+  .tbl-wrap th,.tbl-wrap td{padding:9px 8px}
+  .tbl-wrap th{font-size:10px;letter-spacing:.8px}
+  .mcol .lg{display:none}.mcol .sm{display:inline}
+  /* barre d'outils du Journal : champs alignés en grille au lieu de largeurs disparates */
+  #screen-journal .toolbar>input,#screen-journal .toolbar>select,#screen-journal .toolbar>.btn{flex:1 1 150px;min-width:0}
+  .sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:#252c57;box-shadow:8px 0 10px -8px rgba(0,0,0,.7)}
+}
 .chart-svg text{font-family:var(--fbody)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -562,7 +575,7 @@ body:has(.modal-bg.show),body:has(.lvlup.show){overflow:hidden}
   </div>
   <div class="panel">
     <h3>Résumé par mois</h3>
-    <div class="tbl-wrap"><table>
+    <div class="tbl-wrap"><table class="sticky1">
       <thead><tr><th>Mois</th><th>Revenus</th><th>Dép. essentielles</th><th>Loisirs</th><th>Pro & div.</th><th>Épargné</th><th>Solde</th><th>Taux versé</th><th>Capacité théorique</th></tr></thead>
       <tbody id="h-table"></tbody>
     </table></div>
@@ -1017,12 +1030,13 @@ const $ = id => document.getElementById(id);
 function todayISO(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function mkey(d){ if(typeof d==='string') return d.slice(0,7); return d.getFullYear()+'-'+pad(d.getMonth()+1); }
 function mlabel(mk){ const [y,m]=mk.split('-'); return MOIS[+m-1]+' '+y; }
+function mcell(mk){ return '<td class="mcol"><span class="lg">'+mlabel(mk)+'</span><span class="sm">'+mabr(mk)+'\u00a0'+mk.slice(2,4)+'</span></td>'; }
 /* formateurs créés une seule fois (toLocaleString en recrée un à chaque appel) */
 const NF0 = new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const NF1 = new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const NF2 = new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
-function eur(n){ let v = Math.round((+n||0)*100)/100; if(Math.abs(v)<0.5) v = 0; return NF0.format(v)+' €'; }   /* plus de « -0 € » */
-function eur2(n){ const v = Math.round((+n||0)*100)/100; return NF2.format(v||0)+' €'; }
+function eur(n){ let v = Math.round((+n||0)*100)/100; if(Math.abs(v)<0.5) v = 0; return NF0.format(v)+'\u00a0€'; }   /* plus de « -0 € » */
+function eur2(n){ const v = Math.round((+n||0)*100)/100; return NF2.format(v||0)+'\u00a0€'; }
 function n1(x){ return NF1.format(+x||0); }
 function fdate(iso){ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y.slice(2); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -1361,7 +1375,7 @@ function renderDash(){
         '<div class="ql">'+src.list.length+' source'+(src.list.length>1?'s':'')+' de revenus · moyenne sur '+src.nb+' mois</div></div></div>'+
       src.list.map(s=>
         '<div class="srcrow"><div class="st1"><b>'+esc(s.name)+'</b>'+
-        '<span><span class="amount">'+eur(s.avg)+'</span> <span class="dim">'+n1(s.pct)+' %</span></span></div>'+
+        '<span><span class="amount">'+eur(s.avg)+'</span> <span class="dim">'+n1(s.pct)+'\u00a0%</span></span></div>'+
         '<div class="obar" style="--oc:var(--teal)"><i style="width:'+s.pct+'%"></i></div></div>').join('')
     : '<div class="empty">Pas encore de revenus enregistrés sur un mois complet.</div>';
 
@@ -1605,7 +1619,7 @@ function renderMensuel(){
     const a=d.a;
     const tCol = a.revenu>0 ? (a.tauxVerse*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
     const cCol = a.revenu>0 ? (a.taux*100>=goalPct?'var(--ok)':'var(--bad)') : 'var(--dim)';
-    return '<tr><td>'+mlabel(d.m)+'</td>'+
+    return '<tr>'+mcell(d.m)+
       '<td class="amount" style="color:var(--ok)">'+eur(a.revenu)+'</td>'+
       '<td class="amount">'+eur(a.essentiel)+'</td>'+
       '<td class="amount">'+eur(a.loisir)+'</td>'+
@@ -1841,11 +1855,11 @@ function renderRangs(){
       '</svg>';
   } else { $('r-chart').innerHTML=''; }
 
-  $('r-prog').innerHTML = rows.length && rows.some(r=>r.run>0) ? '<div class="tbl-wrap"><table>'+
+  $('r-prog').innerHTML = rows.length && rows.some(r=>r.run>0) ? '<div class="tbl-wrap"><table class="sticky1">'+
     '<thead><tr><th>Mois</th><th>Versé au coffre</th><th>Coffre cumulé</th><th>% de la cible</th><th>Rang</th></tr></thead><tbody>'+
     vrows.slice().reverse().map(r=>{
       const rk = RANKS[rankFor(r.run, target)];
-      return '<tr><td>'+mlabel(r.m)+'</td>'+
+      return '<tr>'+mcell(r.m)+
         '<td class="amount" style="color:var(--gold)">'+eur(r.ep)+'</td>'+
         '<td class="amount" style="color:var(--acc)">'+eur(r.run)+'</td>'+
         '<td>'+(target>0?Math.round(r.run/target*100)+'%':'—')+'</td>'+
@@ -2488,12 +2502,14 @@ $('file-restore').onchange = e=>{
 $('btn-wipe').onclick = async ()=>{
   if(!(await sysConfirm('Effacer TOUTES les données (opérations, catégories, réglages) ? Cette action est irréversible.'))) return;
   if(!(await sysConfirm('Vraiment sûr ? Pense à faire une sauvegarde JSON avant.'))) return;
-  localStorage.removeItem(KEY);
+  try{ localStorage.removeItem(KEY); }catch(e){}
   st = load(); save(); renderAll(); toast('Système réinitialisé.');
 };
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 /* app lancée depuis l'écran d'accueil : iOS y bloque les téléchargements <a download> */
 const STANDALONE = (navigator.standalone===true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+/* page affichée dans un cadre (ex. aperçu d'artifact) : les téléchargements y sont bloqués sans erreur visible */
+const FRAMED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 async function dl(blob,name,textFallback){
   // iPhone/iPad & webviews : feuille de partage → « Enregistrer dans Fichiers »
   // (sur desktop on télécharge directement, sans passer par le partage)
@@ -2506,9 +2522,10 @@ async function dl(blob,name,textFallback){
     }catch(e){ if(e&&e.name==='AbortError') return 'abort'; }
   }
   /* écran d'accueil : le téléchargement classique ne mène nulle part → copier-coller */
-  if(IS_IOS && STANDALONE){
+  if((IS_IOS && STANDALONE) || FRAMED){
     if(textFallback!=null){
-      showTextExport('Sauvegarde — à copier',
+      showTextExport('Export — à copier',
+        FRAMED ? 'Le téléchargement est bloqué dans cette fenêtre. Copie ce texte et colle-le dans Notes, un mail ou un fichier.' :
         'iOS bloque les téléchargements quand l\'app est lancée depuis l\'écran d\'accueil. Copie ce texte et colle-le dans Notes ou un mail : c\'est une sauvegarde complète et restaurable.',
         textFallback);
       return 'text';
